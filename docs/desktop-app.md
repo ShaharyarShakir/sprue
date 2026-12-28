@@ -1,0 +1,8 @@
+# Desktop app (GPUI + gpui-component)
+- Image list: open, create, duplicate, delete with confirmation.
+- Editor: distro, desktop, packages, settings, live validation.
+- Build: stages, live log, cancel, retry.
+- Result: ISO path, size, SHA-256, open folder, boot in VM, run install test.
+- History: past builds and their logs.
+- Setup check: which required tools are missing and how to get them.
+The window must stay responsive during a build.
