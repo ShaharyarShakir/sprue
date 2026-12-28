@@ -1,0 +1,7 @@
+[package]
+name = "sprue-gui"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sprue-core = { path = "../core" }
