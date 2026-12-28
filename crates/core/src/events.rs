@@ -51,6 +51,22 @@ impl JobContext {
     pub fn stage(&self, name: &str) {
         self.emit(JobEvent::Stage { name: name.into() });
     }
+    /// Report the outcome of a whole job.
+    pub fn finish(&self, result: &crate::Result<()>) {
+        if let Err(e) = result {
+            let step = match e {
+                crate::Error::Step { step, .. } => step.clone(),
+                _ => "job".into(),
+            };
+            self.emit(JobEvent::Error {
+                step,
+                message: e.to_string(),
+            });
+        }
+        self.emit(JobEvent::Finished {
+            success: result.is_ok(),
+        });
+    }
     pub fn log(&self, line: &str) {
         self.emit(JobEvent::Log { line: line.into() });
     }
