@@ -8,3 +8,6 @@
 - allowUnfree approved for Brave and VS Code.
 - Arch container runtime: Podman by default.
 - Defaults accepted for host questions: remote is origin ShaharyarShakir/sprue.
+- NixOS images use the stable release (26.11), not unstable.
+- The install test drives the release ISO over serial: no separate unattended image, and what is tested is what gets flashed. The ISO therefore has a serial console enabled.
+- The installer asks for the user name and password; neither is in the config or ISO.

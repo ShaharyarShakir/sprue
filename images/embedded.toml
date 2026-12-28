@@ -10,6 +10,6 @@ keyboard = "us"
 [install]
 mode = "online"
 
-# Nixpkgs attribute names; verified against nixpkgs when the backend lands.
+# Nixpkgs attribute names (nixos-26.11).
 [nixos]
 packages = ["git", "gcc", "gcc-arm-embedded", "cmake", "gdb", "openocd", "minicom", "brave", "vscode"]

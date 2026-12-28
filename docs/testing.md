@@ -5,4 +5,13 @@
 - A milestone is done only when its test passes and the output is shown. If
   something cannot be tested, say so.
 - CI cannot run KVM boot tests on standard runners; state this in the README.
-- Owner tests one real machine; keep a short checklist here (TODO).
+- NixOS install test: boots the release ISO with a serial console, types the
+  installer's prompts, reboots from disk, logs in and checks packages, services
+  and groups. Needs ~40 GB free.
+- It does not check the graphical session, Wi-Fi or real hardware.
+
+Real machine checklist (owner, UEFI, Secure Boot off):
+- [ ] ISO boots from USB; Wi-Fi connects with `nmtui`.
+- [ ] `sudo sprue-install` lists the right disks and does not offer the USB stick.
+- [ ] Reboot reaches the login screen; Hyprland starts; SUPER+Q opens a terminal.
+- [ ] Brave and VS Code start; a serial port and debug probe work without sudo.

@@ -3,7 +3,7 @@
 use crate::config::Config;
 use crate::events::JobContext;
 use crate::record::BuildRecord;
-use crate::Result;
+use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 
 /// One required host tool and whether it was found.
@@ -21,6 +21,30 @@ pub struct ToolCheck {
 pub struct BuildDirs {
     pub work: PathBuf,
     pub log_file: PathBuf,
+}
+
+impl BuildDirs {
+    /// `$XDG_DATA_HOME/sprue/builds/<name>`, with a new log file per job.
+    pub fn for_config(cfg: &Config) -> Result<BuildDirs> {
+        let data = std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/share")))
+            .ok_or_else(|| Error::Invalid("neither XDG_DATA_HOME nor HOME is set".into()))?;
+        let work = data.join("sprue/builds").join(&cfg.name);
+        let logs = work.join("logs");
+        std::fs::create_dir_all(&logs).map_err(|source| Error::Io {
+            path: logs.clone(),
+            source,
+        })?;
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        Ok(BuildDirs {
+            log_file: logs.join(format!("{secs}.log")),
+            work,
+        })
+    }
 }
 
 pub trait Backend {
