@@ -1,0 +1,15 @@
+schema_version = 1
+name = "embedded"
+distro = "nixos"
+desktop = "hyprland"
+hostname = "devbox"
+locale = "en_US.UTF-8"
+timezone = "Asia/Karachi"
+keyboard = "us"
+
+[install]
+mode = "online"
+
+# Nixpkgs attribute names; verified against nixpkgs when the backend lands.
+[nixos]
+packages = ["git", "gcc", "gcc-arm-embedded", "cmake", "gdb", "openocd", "minicom", "brave", "vscode"]
