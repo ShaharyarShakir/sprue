@@ -2,8 +2,9 @@
 - PR 1 (docs split): merged.
 - PR 2 (workspace skeleton): merged. Milestone 1 done.
 - PR 3 (NixOS backend, install test passing): merged. Milestone 2 done.
-- Milestone 3 (desktop app) started. PR "GPUI window" in review.
-- Next: image list and editor, then build view, then result/history/setup check.
+- Milestone 3 (desktop app) started. GPUI window: merged.
+- Image list and editor, README: PR in review. Editor clicks not yet checked by hand.
+- Next: build view, then result/history/setup check.
 
 ## Facts checked (2026-12-28)
 - crates.io: gpui 0.3.0; gpui-component 1.2.0 depends on `gpui =0.3.0` (aligned). Added via `gpui-kit` 1.2.0.
