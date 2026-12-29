@@ -5,3 +5,4 @@ edition.workspace = true
 
 [dependencies]
 sprue-core = { path = "../core" }
+gpui-kit.workspace = true
