@@ -6,3 +6,6 @@
 - History: past builds and their logs.
 - Setup check: which required tools are missing and how to get them.
 The window must stay responsive during a build.
+
+Run: `nix develop -c cargo run -p sprue-gui`. GPUI loads the Vulkan and Wayland
+libraries at run time, so use the dev shell.

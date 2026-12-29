@@ -1,5 +1,5 @@
 # Decisions
-- Rust; desktop UI GPUI + gpui-component. Desktop first, CLI (clap) and TUI (ratatui + crossterm) after, on one core.
+- Rust; desktop UI GPUI + gpui-component, through the single `gpui-kit` crate (pinned `=1.2.0`), so GPUI, platform and component versions cannot drift. Desktop first, CLI (clap) and TUI (ratatui + crossterm) after, on one core.
 - NixOS first, then Arch.
 - Online installs first; config allows offline later.
 - Test in VMs; the same release ISO must install on real machines.
