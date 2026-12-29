@@ -7,5 +7,8 @@
 - Setup check: which required tools are missing and how to get them.
 The window must stay responsive during a build.
 
+Images are stored in `$XDG_CONFIG_HOME/sprue/images/<name>.toml`
+(`core::images`). Saving rewrites the file, so comments are not kept.
+
 Run: `nix develop -c cargo run -p sprue-gui`. GPUI loads the Vulkan and Wayland
 libraries at run time, so use the dev shell.
