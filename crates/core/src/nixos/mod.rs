@@ -39,7 +39,7 @@ fn version_of(tool: &str) -> Option<String> {
         .then(|| text.lines().next().unwrap_or_default().to_string())
 }
 
-fn check_supported(cfg: &Config) -> Result<()> {
+pub(crate) fn check_supported(cfg: &Config) -> Result<()> {
     if cfg.distro != Distro::Nixos {
         return Err(Error::Invalid("this backend builds nixos only".into()));
     }
