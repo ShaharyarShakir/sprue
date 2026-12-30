@@ -1,4 +1,4 @@
-//! A build on a worker thread, plus the state a frontend shows for it.
+//! A build or install test on a worker thread, plus the state a frontend shows for it.
 //! Frontends call `poll` regularly and draw what is here.
 use crate::backend::{Backend, BuildDirs};
 use crate::config::Config;
@@ -25,7 +25,14 @@ pub enum BuildState {
     Cancelled,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobKind {
+    Build,
+    InstallTest,
+}
+
 pub struct BuildJob {
+    kind: JobKind,
     events: Receiver<JobEvent>,
     cancel: CancelToken,
     thread: Option<JoinHandle<Result<BuildRecord>>>,
@@ -41,19 +48,39 @@ impl BuildJob {
         crate::check_buildable(&cfg)?;
         let dirs = BuildDirs::for_config(&cfg)?;
         // Only the NixOS backend exists; `check_buildable` rejects the rest.
-        Ok(Self::spawn(NixosBackend, cfg, dirs))
+        Ok(Self::spawn(NixosBackend, cfg, dirs, None))
     }
 
-    fn spawn(backend: impl Backend + Send + 'static, cfg: Config, dirs: BuildDirs) -> BuildJob {
+    /// Install-test the ISO of `record` in a VM. Success yields `record` again.
+    pub fn start_install_test(cfg: Config, record: BuildRecord) -> Result<BuildJob> {
+        crate::check_buildable(&cfg)?;
+        let dirs = BuildDirs::for_config(&cfg)?;
+        Ok(Self::spawn(NixosBackend, cfg, dirs, Some(record)))
+    }
+
+    fn spawn(
+        backend: impl Backend + Send + 'static,
+        cfg: Config,
+        dirs: BuildDirs,
+        tested: Option<BuildRecord>,
+    ) -> BuildJob {
+        let kind = match tested {
+            Some(_) => JobKind::InstallTest,
+            None => JobKind::Build,
+        };
         let (ctx, events) = JobContext::new();
         let cancel = ctx.cancel.clone();
         let log_file = dirs.log_file.clone();
         let thread = std::thread::spawn(move || {
-            let result = build(&backend, &cfg, &dirs, &ctx);
+            let result = match tested {
+                Some(record) => install_test(&backend, &cfg, record, &dirs, &ctx),
+                None => build(&backend, &cfg, &dirs, &ctx),
+            };
             ctx.finish(&result);
             result
         });
         BuildJob {
+            kind,
             events,
             cancel,
             thread: Some(thread),
@@ -109,6 +136,10 @@ impl BuildJob {
         self.cancel.cancel();
     }
 
+    pub fn kind(&self) -> JobKind {
+        self.kind
+    }
+
     pub fn is_running(&self) -> bool {
         matches!(self.state, BuildState::Running)
     }
@@ -136,22 +167,47 @@ impl BuildJob {
     }
 }
 
+/// Fails on the first missing tool that `needed` asks for.
+fn require(
+    backend: &impl Backend,
+    needed: impl Fn(&str) -> bool,
+    dirs: &BuildDirs,
+    ctx: &JobContext,
+) -> Result<()> {
+    ctx.stage("check tools");
+    match backend
+        .check_requirements()
+        .into_iter()
+        .find(|t| needed(&t.name) && !t.found)
+    {
+        Some(t) => {
+            let message = format!("{} not found: {}", t.name, t.hint);
+            Err(step_error("check tools", message, dirs))
+        }
+        None => Ok(()),
+    }
+}
+
+fn install_test(
+    backend: &impl Backend,
+    cfg: &Config,
+    record: BuildRecord,
+    dirs: &BuildDirs,
+    ctx: &JobContext,
+) -> Result<BuildRecord> {
+    require(backend, |_| true, dirs, ctx)?;
+    backend.test(cfg, Path::new(&record.iso_path), dirs, ctx)?;
+    Ok(record)
+}
+
 fn build(
     backend: &impl Backend,
     cfg: &Config,
     dirs: &BuildDirs,
     ctx: &JobContext,
 ) -> Result<BuildRecord> {
-    ctx.stage("check tools");
     // Only the install test needs the VM tools, so a build does not ask for them.
-    if let Some(t) = backend
-        .check_requirements()
-        .into_iter()
-        .find(|t| t.name == "nix" && !t.found)
-    {
-        let message = format!("{} not found: {}", t.name, t.hint);
-        return Err(step_error("check tools", message, dirs));
-    }
+    require(backend, |name| name == "nix", dirs, ctx)?;
     backend.prepare(cfg, dirs, ctx)?;
     backend.build(cfg, dirs, ctx)
 }
@@ -202,7 +258,7 @@ mod tests {
             log_file: work.join("log"),
             work,
         };
-        BuildJob::spawn(Fake { seconds }, cfg, dirs)
+        BuildJob::spawn(Fake { seconds }, cfg, dirs, None)
     }
 
     fn wait(job: &mut BuildJob) {
@@ -225,6 +281,29 @@ mod tests {
         assert_eq!(job.log().front().unwrap(), "10");
         assert!(matches!(job.state(), BuildState::Failed(m) if m.contains("boom")));
         assert!(!job.poll());
+    }
+
+    #[test]
+    fn install_test_succeeds_with_the_tested_record() {
+        let record = BuildRecord {
+            config_hash: "h".into(),
+            iso_path: "x.iso".into(),
+            iso_sha256: "s".into(),
+            iso_size: 1,
+            log_path: "l".into(),
+            tool_versions: Default::default(),
+        };
+        let cfg = Config::parse(include_str!("../../../images/embedded.toml")).unwrap();
+        let work = std::env::temp_dir().join(format!("sprue_job_test_{}", std::process::id()));
+        std::fs::create_dir_all(&work).unwrap();
+        let dirs = BuildDirs {
+            log_file: work.join("log"),
+            work,
+        };
+        let mut job = BuildJob::spawn(Fake { seconds: "0" }, cfg, dirs, Some(record.clone()));
+        wait(&mut job);
+        assert_eq!(job.kind(), JobKind::InstallTest);
+        assert!(matches!(job.state(), BuildState::Succeeded(r) if *r == record));
     }
 
     #[test]
