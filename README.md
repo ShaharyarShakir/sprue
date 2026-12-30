@@ -13,7 +13,8 @@ Work in progress.
 | --- | --- |
 | NixOS backend: installer ISO and VM install test | works |
 | Desktop app (GPUI): image list and editor | works |
-| Desktop app: build, results, history, setup check | not yet |
+| Desktop app: build with stages, live log, cancel, retry | works |
+| Desktop app: results, history, setup check | not yet |
 | Arch backend | not yet |
 | CLI, TUI | not yet |
 
@@ -29,7 +30,7 @@ Work in progress.
 
 Create, import, edit, duplicate and delete images. They are saved in
 `~/.config/sprue/images/`. Saving rewrites the file, so TOML comments are lost.
-The app cannot start a build yet.
+**Build ISO** builds the saved image and shows its stages and log.
 
 ## Build an ISO
 

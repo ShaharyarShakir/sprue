@@ -52,7 +52,7 @@ impl JobContext {
         self.emit(JobEvent::Stage { name: name.into() });
     }
     /// Report the outcome of a whole job.
-    pub fn finish(&self, result: &crate::Result<()>) {
+    pub fn finish<T>(&self, result: &crate::Result<T>) {
         if let Err(e) = result {
             let step = match e {
                 crate::Error::Step { step, .. } => step.clone(),

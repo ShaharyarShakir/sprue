@@ -1,4 +1,5 @@
-//! Image list and editor. All file and validation logic is in `sprue-core`.
+//! Image list and editor. All build, file and validation logic is in `sprue-core`.
+use crate::build::BuildView;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
@@ -6,6 +7,8 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _};
 use gpui_kit::*;
 use sprue_core::config::{Config, Distro, PackageSet};
 use sprue_core::images::{Entry, ImageStore};
+use sprue_core::job::BuildJob;
+use std::time::Duration;
 
 /// The open image: what is on disk and the fields not held by an input.
 struct Open {
@@ -19,6 +22,9 @@ pub struct ImageEditor {
     open: Option<Open>,
     /// Outcome of the last file action.
     message: Option<String>,
+    /// The running or last build, and whether it is on screen.
+    build: Option<(Entity<BuildView>, Subscription)>,
+    show_build: bool,
     name: Entity<InputState>,
     hostname: Entity<InputState>,
     locale: Entity<InputState>,
@@ -76,6 +82,8 @@ impl ImageEditor {
             entries: Vec::new(),
             open: None,
             message,
+            build: None,
+            show_build: false,
             name,
             hostname,
             locale,
@@ -89,6 +97,10 @@ impl ImageEditor {
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             weak.update(cx, |this, cx| {
+                if this.building(cx) {
+                    this.confirm_quit(window, cx);
+                    return false;
+                }
                 if !this.dirty(cx) {
                     return true;
                 }
@@ -98,6 +110,64 @@ impl ImageEditor {
             .unwrap_or(true)
         });
         this
+    }
+
+    fn building(&self, cx: &App) -> bool {
+        self.build
+            .as_ref()
+            .is_some_and(|(view, _)| view.read(cx).is_running())
+    }
+
+    fn start_build(&mut self, cx: &mut Context<Self>) {
+        let Some(open) = &self.open else { return };
+        let cfg = open.saved.clone();
+        match BuildJob::start(cfg.clone()) {
+            Ok(job) => {
+                let view = cx.new(|cx| BuildView::new(cfg, job, cx));
+                // The sidebar and the build button follow the job's state.
+                let watch = cx.observe(&view, |_, _, cx| cx.notify());
+                self.build = Some((view, watch));
+                self.show_build = true;
+                self.message = None;
+            }
+            Err(e) => self.message = Some(e.to_string()),
+        }
+        cx.notify();
+    }
+
+    /// Closing while building: stop the build first, so nix is not left running.
+    fn confirm_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            "A build is running. Cancel it and quit?",
+            None,
+            &["Keep building", "Cancel build and quit"],
+            cx,
+        );
+        cx.spawn_in(window, async move |this, cx| {
+            if answer.await != Ok(1) {
+                return;
+            }
+            this.update(cx, |this, cx| {
+                if let Some((view, _)) = &this.build {
+                    view.update(cx, |view, cx| view.cancel(cx));
+                }
+            })
+            .ok();
+            while this
+                .update(cx, |this, cx| this.building(cx))
+                .unwrap_or(false)
+            {
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+            }
+            this.update_in(cx, |this, window, cx| {
+                this.confirm_discard(window, cx, |_, window, _| window.remove_window());
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn refresh(&mut self) {
@@ -145,6 +215,7 @@ impl ImageEditor {
             saved: cfg.clone(),
             draft: cfg,
         });
+        self.show_build = false;
         cx.notify();
     }
 
@@ -312,6 +383,20 @@ impl ImageEditor {
                         this.confirm_discard(window, cx, Self::import);
                     })),
             )
+            .children(self.build.as_ref().map(|_| {
+                Button::new("show-build")
+                    .outline()
+                    .selected(self.show_build)
+                    .label(if self.building(cx) {
+                        "Build running…"
+                    } else {
+                        "Last build"
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.show_build = !this.show_build;
+                        cx.notify();
+                    }))
+            }))
             .child(
                 div()
                     .id("images")
@@ -330,6 +415,7 @@ impl ImageEditor {
         let unbuildable = sprue_core::check_buildable(&cfg)
             .err()
             .map(|e| e.to_string());
+        let can_build = !dirty && invalid.is_none() && unbuildable.is_none() && !self.building(cx);
         let (status, color) = match (&invalid, unbuildable) {
             (Some(e), _) => (e.clone(), cx.theme().danger),
             (None, Some(e)) => (format!("Can be saved, not built: {e}"), cx.theme().warning),
@@ -428,6 +514,12 @@ impl ImageEditor {
                             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
                     )
                     .child(
+                        Button::new("build")
+                            .label("Build ISO")
+                            .disabled(!can_build)
+                            .on_click(cx.listener(|this, _, _, cx| this.start_build(cx))),
+                    )
+                    .child(
                         Button::new("duplicate")
                             .label("Duplicate")
                             .disabled(dirty)
@@ -449,9 +541,15 @@ impl ImageEditor {
 
 impl Render for ImageEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let main = match self.current(cx) {
-            Some(cfg) => self.form(cfg, cx).into_any_element(),
-            None => div()
+        let build = self
+            .build
+            .as_ref()
+            .filter(|_| self.show_build)
+            .map(|(view, _)| div().flex_1().min_w_0().h_full().child(view.clone()));
+        let main = match (build, self.current(cx)) {
+            (Some(build), _) => build.into_any_element(),
+            (None, Some(cfg)) => self.form(cfg, cx).into_any_element(),
+            (None, None) => div()
                 .flex_1()
                 .p_4()
                 .child(Label::new(

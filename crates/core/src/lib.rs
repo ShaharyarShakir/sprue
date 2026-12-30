@@ -4,6 +4,7 @@ pub mod config;
 pub mod error;
 pub mod events;
 pub mod images;
+pub mod job;
 pub mod nixos;
 pub mod record;
 pub mod runner;

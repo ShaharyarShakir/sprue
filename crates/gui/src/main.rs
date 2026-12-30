@@ -1,4 +1,5 @@
 //! Sprue desktop app. No build logic here: that lives in `sprue-core`.
+mod build;
 mod editor;
 
 use editor::ImageEditor;
