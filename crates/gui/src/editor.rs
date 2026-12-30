@@ -139,9 +139,9 @@ impl ImageEditor {
     fn confirm_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let answer = window.prompt(
             PromptLevel::Warning,
-            "A build is running. Cancel it and quit?",
+            "A build or install test is running. Cancel it and quit?",
             None,
-            &["Keep building", "Cancel build and quit"],
+            &["Keep running", "Cancel it and quit"],
             cx,
         );
         cx.spawn_in(window, async move |this, cx| {

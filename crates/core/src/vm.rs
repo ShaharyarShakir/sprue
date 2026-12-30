@@ -2,7 +2,7 @@
 //! keyboard.
 use crate::backend::BuildDirs;
 use crate::events::JobContext;
-use crate::runner::{open_log, step_error};
+use crate::runner::{open_log, run, step_error};
 use crate::{Error, Result};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -38,6 +38,90 @@ pub struct VmSpec<'a> {
     pub iso: Option<&'a Path>,
     /// Extra `-smbios` strings (systemd credentials).
     pub smbios: &'a [String],
+}
+
+/// A VM with a window, for trying an ISO by hand. It outlives this handle.
+pub struct Desktop {
+    child: Child,
+    log: PathBuf,
+}
+
+impl Desktop {
+    /// Boot `iso` with a blank disk, replaced on every start. The disk boots
+    /// first, so a system installed in the VM starts after its reboot.
+    pub fn boot(iso: &Path, dirs: &BuildDirs) -> Result<Desktop> {
+        const STEP: &str = "boot in VM";
+        let firmware = Firmware::from_env()
+            .ok_or_else(|| step_error(STEP, "no OVMF firmware; run inside `nix develop`", dirs))?;
+        let disk = dirs.work.join("vm-disk.qcow2");
+        let vars = dirs.work.join("vm-vars.fd");
+        for p in [&disk, &vars] {
+            match std::fs::remove_file(p) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(Error::Io {
+                        path: p.clone(),
+                        source: e,
+                    })
+                }
+                _ => {}
+            }
+        }
+        // Not `fs::copy`: the template is read-only and the copy must not be.
+        let template = std::fs::read(&firmware.vars_template).map_err(|source| Error::Io {
+            path: firmware.vars_template.clone(),
+            source,
+        })?;
+        std::fs::write(&vars, template).map_err(|source| Error::Io {
+            path: vars.clone(),
+            source,
+        })?;
+        let mut c = Command::new("qemu-img");
+        c.args(["create", "-f", "qcow2"]).arg(&disk).arg("40G");
+        run("create VM disk", c, dirs, &JobContext::new().0)?;
+
+        let mut c = Command::new("qemu-system-x86_64");
+        c.args(["-machine", "q35,accel=kvm", "-cpu", "host"])
+            .args(["-smp", "4", "-m", "6144"])
+            .args(["-device", "virtio-vga", "-display", "gtk"])
+            .args(["-nic", "user,model=virtio-net-pci"])
+            .arg("-drive")
+            .arg(drive("if=pflash,format=raw,readonly=on", &firmware.code))
+            .arg("-drive")
+            .arg(drive("if=pflash,format=raw", &vars))
+            .arg("-drive")
+            .arg(drive("if=none,id=disk,format=qcow2", &disk))
+            .args(["-device", "virtio-blk-pci,drive=disk,bootindex=0"])
+            .arg("-drive")
+            .arg(drive("if=none,id=cd,media=cdrom,readonly=on", iso))
+            .args(["-device", "ide-cd,drive=cd,bootindex=1"]);
+        let mut log = open_log(dirs)?;
+        let _ = writeln!(log, "== {STEP}: {c:?}");
+        let child = c
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .map_err(|e| step_error(STEP, format!("cannot start qemu: {e}"), dirs))?;
+        Ok(Desktop {
+            child,
+            log: dirs.log_file.clone(),
+        })
+    }
+
+    /// `None` while the VM runs, then how it ended.
+    pub fn poll(&mut self) -> Option<Result<()>> {
+        let failed = |message: String| Error::Step {
+            step: "boot in VM".into(),
+            message,
+            log: self.log.clone(),
+        };
+        match self.child.try_wait() {
+            Ok(None) => None,
+            Ok(Some(status)) if status.success() => Some(Ok(())),
+            Ok(Some(status)) => Some(Err(failed(status.to_string()))),
+            Err(e) => Some(Err(failed(e.to_string()))),
+        }
+    }
 }
 
 pub struct Vm<'a> {
