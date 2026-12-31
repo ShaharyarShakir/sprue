@@ -10,6 +10,8 @@
 - History and setup check: merged. Last part of
   milestone 3.
 - README, icon, licence and repo metadata: PR in review.
+- UI redesign: PR in review. Checked by script and screenshots in headless sway,
+  not by hand on Hyprland.
 - Milestone 4 (Arch) started: live ISO build in core, not yet installable or
   in the app. Built as root and booted in a VM (2026-12-31); cancel of a real
   root build not tried. Next: installer, install
