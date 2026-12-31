@@ -8,6 +8,7 @@
 - allowUnfree approved for Brave and VS Code.
 - Arch container runtime: Podman by default.
 - Arch builds run rootful Podman via `pkexec` (owner, 2026-12-31): rootless cannot run unmodified `mkarchiso`.
+- AUR: only packages listed in core, pinned to a reviewed commit, so what was read is what gets built.
 - Defaults accepted for host questions: remote is origin ShaharyarShakir/sprue.
 - NixOS images use the stable release (26.11), not unstable.
 - The install test drives the release ISO over serial: no separate unattended image, and what is tested is what gets flashed. The ISO therefore has a serial console enabled.

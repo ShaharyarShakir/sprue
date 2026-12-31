@@ -36,6 +36,9 @@ pub struct Install {
 pub struct PackageSet {
     #[serde(default)]
     pub packages: Vec<String>,
+    /// AUR packages; Arch only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aur: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +140,9 @@ impl Config {
             if let Some(p) = set.packages.iter().find(|p| !valid_pkg(p)) {
                 return bad(format!("invalid package name '{p}'"));
             }
+        }
+        if self.nixos.as_ref().is_some_and(|s| !s.aur.is_empty()) {
+            return bad("aur packages belong in [arch]".into());
         }
         Ok(())
     }

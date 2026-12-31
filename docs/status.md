@@ -11,8 +11,12 @@
   milestone 3.
 - Milestone 4 (Arch) started: live ISO build in core, not yet installable or
   in the app. Built as root and booted in a VM (2026-12-31); cancel of a real
-  root build not tried. Next: AUR packages, installer, install
+  root build not tried. Next: installer, install
   test, app support.
+- Arch AUR packages (brave-bin, VS Code): PR in review. ISO built and booted in
+  a VM (2026-12-31); both report their versions. Not started graphically.
+  This Hyprland session runs no polkit agent, so `pkexec` cannot prompt; the
+  build was run with a `sudo` helper in `SPRUE_ROOT_HELPER`.
 
 ## Facts checked (2026-12-28)
 - crates.io: gpui 0.3.0; gpui-component 1.2.0 depends on `gpui =0.3.0` (aligned). Added via `gpui-kit` 1.2.0.

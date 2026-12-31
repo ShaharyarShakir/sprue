@@ -54,11 +54,17 @@ fn packages_of(cfg: &Config) -> String {
 }
 
 fn set_packages(cfg: &mut Config, text: &str) {
-    let set = PackageSet {
+    // The editor has no AUR field yet: keep what the file had.
+    let aur = cfg.arch.as_ref().map(|a| a.aur.clone()).unwrap_or_default();
+    let mut set = PackageSet {
         packages: text.split_whitespace().map(String::from).collect(),
+        aur: Vec::new(),
     };
     match cfg.distro {
-        Distro::Arch => cfg.arch = Some(set),
+        Distro::Arch => {
+            set.aur = aur;
+            cfg.arch = Some(set);
+        }
         _ => cfg.nixos = Some(set),
     }
 }
