@@ -10,7 +10,8 @@
 - History and setup check: PR in review. Not yet clicked by hand. Last part of
   milestone 3.
 - Milestone 4 (Arch) started: live ISO build in core, not yet installable or
-  in the app. Root build not yet run. Next: AUR packages, installer, install
+  in the app. Built as root and booted in a VM (2026-12-31); cancel of a real
+  root build not tried. Next: AUR packages, installer, install
   test, app support.
 
 ## Facts checked (2026-12-28)
