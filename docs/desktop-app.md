@@ -3,7 +3,8 @@
 - Editor: distro, desktop, packages, settings, live validation.
 - Build: stages, live log, cancel, retry.
 - Result: ISO path, size, SHA-256, open folder, boot in VM, run install test.
-- History: past builds and their logs.
+- History: past builds and their logs. Each job saves `logs/<start>.json`
+  beside its log; older jobs show no result.
 - Setup check: which required tools are missing and how to get them.
 The window must stay responsive during a build.
 

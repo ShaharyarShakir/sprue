@@ -3,6 +3,7 @@ pub mod backend;
 pub mod config;
 pub mod error;
 pub mod events;
+pub mod history;
 pub mod images;
 pub mod job;
 pub mod nixos;

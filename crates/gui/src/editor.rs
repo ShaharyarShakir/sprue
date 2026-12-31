@@ -1,5 +1,7 @@
 //! Image list and editor. All build, file and validation logic is in `sprue-core`.
 use crate::build::BuildView;
+use crate::history::HistoryView;
+use crate::setup::SetupView;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
@@ -16,15 +18,23 @@ struct Open {
     draft: Config,
 }
 
+/// What the main area shows.
+enum Page {
+    Editor,
+    Build,
+    History(Entity<HistoryView>),
+    Setup(Entity<SetupView>),
+}
+
 pub struct ImageEditor {
     store: Option<ImageStore>,
     entries: Vec<Entry>,
     open: Option<Open>,
     /// Outcome of the last file action.
     message: Option<String>,
-    /// The running or last build, and whether it is on screen.
+    /// The running or last build.
     build: Option<(Entity<BuildView>, Subscription)>,
-    show_build: bool,
+    page: Page,
     name: Entity<InputState>,
     hostname: Entity<InputState>,
     locale: Entity<InputState>,
@@ -83,7 +93,7 @@ impl ImageEditor {
             open: None,
             message,
             build: None,
-            show_build: false,
+            page: Page::Editor,
             name,
             hostname,
             locale,
@@ -127,7 +137,7 @@ impl ImageEditor {
                 // The sidebar and the build button follow the job's state.
                 let watch = cx.observe(&view, |_, _, cx| cx.notify());
                 self.build = Some((view, watch));
-                self.show_build = true;
+                self.page = Page::Build;
                 self.message = None;
             }
             Err(e) => self.message = Some(e.to_string()),
@@ -215,7 +225,7 @@ impl ImageEditor {
             saved: cfg.clone(),
             draft: cfg,
         });
-        self.show_build = false;
+        self.page = Page::Editor;
         cx.notify();
     }
 
@@ -386,14 +396,17 @@ impl ImageEditor {
             .children(self.build.as_ref().map(|_| {
                 Button::new("show-build")
                     .outline()
-                    .selected(self.show_build)
+                    .selected(matches!(self.page, Page::Build))
                     .label(if self.building(cx) {
                         "Build running…"
                     } else {
                         "Last build"
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.show_build = !this.show_build;
+                        this.page = match this.page {
+                            Page::Build => Page::Editor,
+                            _ => Page::Build,
+                        };
                         cx.notify();
                     }))
             }))
@@ -406,6 +419,33 @@ impl ImageEditor {
                     .flex_col()
                     .gap_1()
                     .children(rows),
+            )
+            // Each page is made anew when opened, so it shows the present state.
+            .child(
+                Button::new("history")
+                    .ghost()
+                    .selected(matches!(self.page, Page::History(_)))
+                    .label("History")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.page = match this.page {
+                            Page::History(_) => Page::Editor,
+                            _ => Page::History(cx.new(|_| HistoryView::new())),
+                        };
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Button::new("setup")
+                    .ghost()
+                    .selected(matches!(self.page, Page::Setup(_)))
+                    .label("Setup check")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.page = match this.page {
+                            Page::Setup(_) => Page::Editor,
+                            _ => Page::Setup(cx.new(SetupView::new)),
+                        };
+                        cx.notify();
+                    })),
             )
     }
 
@@ -541,13 +581,22 @@ impl ImageEditor {
 
 impl Render for ImageEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let build = self
-            .build
-            .as_ref()
-            .filter(|_| self.show_build)
-            .map(|(view, _)| div().flex_1().min_w_0().h_full().child(view.clone()));
-        let main = match (build, self.current(cx)) {
-            (Some(build), _) => build.into_any_element(),
+        let page = match &self.page {
+            Page::Editor => None,
+            Page::Build => self
+                .build
+                .as_ref()
+                .map(|(view, _)| view.clone().into_any_element()),
+            Page::History(view) => Some(view.clone().into_any_element()),
+            Page::Setup(view) => Some(view.clone().into_any_element()),
+        };
+        let main = match (page, self.current(cx)) {
+            (Some(page), _) => div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .child(page)
+                .into_any_element(),
             (None, Some(cfg)) => self.form(cfg, cx).into_any_element(),
             (None, None) => div()
                 .flex_1()

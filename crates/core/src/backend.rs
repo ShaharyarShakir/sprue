@@ -24,14 +24,19 @@ pub struct BuildDirs {
 }
 
 impl BuildDirs {
-    /// `$XDG_DATA_HOME/sprue/builds/<name>`, with a new log file per job.
-    pub fn for_config(cfg: &Config) -> Result<BuildDirs> {
+    /// `$XDG_DATA_HOME/sprue/builds`, one directory per image inside.
+    pub fn root() -> Result<PathBuf> {
         let data = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/share")))
             .ok_or_else(|| Error::Invalid("neither XDG_DATA_HOME nor HOME is set".into()))?;
-        let work = data.join("sprue/builds").join(&cfg.name);
+        Ok(data.join("sprue/builds"))
+    }
+
+    /// `<root>/<name>`, with a new log file per job.
+    pub fn for_config(cfg: &Config) -> Result<BuildDirs> {
+        let work = Self::root()?.join(&cfg.name);
         let logs = work.join("logs");
         std::fs::create_dir_all(&logs).map_err(|source| Error::Io {
             path: logs.clone(),
