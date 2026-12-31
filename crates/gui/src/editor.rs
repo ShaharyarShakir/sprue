@@ -2,10 +2,10 @@
 use crate::build::BuildView;
 use crate::history::HistoryView;
 use crate::setup::SetupView;
+use crate::ui;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::component::label::Label;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Selectable as _};
 use gpui_kit::*;
 use sprue_core::config::{Config, Distro, PackageSet};
 use sprue_core::images::{Entry, ImageStore};
@@ -354,18 +354,33 @@ impl ImageEditor {
         .detach();
     }
 
+    fn nav(&self, id: &'static str, icon: IconName, label: &'static str, selected: bool) -> Button {
+        Button::new(id)
+            .ghost()
+            .w_full()
+            .icon(icon)
+            .label(label)
+            .child(div().flex_1())
+            .selected(selected)
+    }
+
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let editing = matches!(self.page, Page::Editor);
         let selected = self.open.as_ref().map(|o| o.saved.name.as_str());
         let rows = self.entries.iter().map(|entry| {
             let name = entry.name.clone();
-            let label = match entry.config {
-                Ok(_) => entry.name.clone(),
-                Err(_) => format!("{} (broken)", entry.name),
+            let (icon, label) = match entry.config {
+                Ok(_) => (IconName::HardDrive, entry.name.clone()),
+                Err(_) => (IconName::TriangleAlert, format!("{} (broken)", entry.name)),
             };
             Button::new(SharedString::from(format!("image-{name}")))
                 .ghost()
-                .selected(selected == Some(name.as_str()))
+                .w_full()
+                .flex_none()
+                .selected(editing && selected == Some(name.as_str()))
+                .icon(icon)
                 .label(label)
+                .child(div().flex_1())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let name = name.clone();
                     this.confirm_discard(window, cx, move |this, window, cx| {
@@ -373,18 +388,41 @@ impl ImageEditor {
                     });
                 }))
         });
+        let brand = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_1()
+            .pb_2()
+            .child(ui::logo(36.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_lg().font_weight(FontWeight::BOLD).child("Sprue"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child("OS image builder"),
+                    ),
+            );
         div()
-            .w(px(220.))
+            .w(px(232.))
+            .flex_none()
             .h_full()
             .flex()
             .flex_col()
             .gap_2()
             .p_3()
             .border_r_1()
-            .border_color(cx.theme().border)
+            .border_color(cx.theme().sidebar_border)
+            .bg(cx.theme().sidebar)
+            .child(brand)
             .child(
                 Button::new("new")
                     .primary()
+                    .icon(IconName::Plus)
                     .label("New image")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.confirm_discard(window, cx, |this, window, cx| {
@@ -394,20 +432,40 @@ impl ImageEditor {
             )
             .child(
                 Button::new("import")
+                    .outline()
+                    .icon(IconName::FolderOpen)
                     .label("Import file…")
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.confirm_discard(window, cx, Self::import);
                     })),
             )
+            .child(
+                div()
+                    .pt_3()
+                    .px_2()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(cx.theme().muted_foreground)
+                    .child("IMAGES"),
+            )
+            .child(
+                div()
+                    .id("images")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .children(rows),
+            )
             .children(self.build.as_ref().map(|_| {
-                Button::new("show-build")
-                    .outline()
-                    .selected(matches!(self.page, Page::Build))
-                    .label(if self.building(cx) {
-                        "Build running…"
-                    } else {
-                        "Last build"
-                    })
+                let (icon, label) = if self.building(cx) {
+                    (IconName::LoaderCircle, "Build running…")
+                } else {
+                    (IconName::SquareTerminal, "Last build")
+                };
+                self.nav("show-build", icon, label, matches!(self.page, Page::Build))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.page = match this.page {
                             Page::Build => Page::Editor,
@@ -416,42 +474,36 @@ impl ImageEditor {
                         cx.notify();
                     }))
             }))
-            .child(
-                div()
-                    .id("images")
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .children(rows),
-            )
             // Each page is made anew when opened, so it shows the present state.
             .child(
-                Button::new("history")
-                    .ghost()
-                    .selected(matches!(self.page, Page::History(_)))
-                    .label("History")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.page = match this.page {
-                            Page::History(_) => Page::Editor,
-                            _ => Page::History(cx.new(|_| HistoryView::new())),
-                        };
-                        cx.notify();
-                    })),
+                self.nav(
+                    "history",
+                    IconName::Inbox,
+                    "History",
+                    matches!(self.page, Page::History(_)),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.page = match this.page {
+                        Page::History(_) => Page::Editor,
+                        _ => Page::History(cx.new(|_| HistoryView::new())),
+                    };
+                    cx.notify();
+                })),
             )
             .child(
-                Button::new("setup")
-                    .ghost()
-                    .selected(matches!(self.page, Page::Setup(_)))
-                    .label("Setup check")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.page = match this.page {
-                            Page::Setup(_) => Page::Editor,
-                            _ => Page::Setup(cx.new(SetupView::new)),
-                        };
-                        cx.notify();
-                    })),
+                self.nav(
+                    "setup",
+                    IconName::Settings,
+                    "Setup check",
+                    matches!(self.page, Page::Setup(_)),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.page = match this.page {
+                        Page::Setup(_) => Page::Editor,
+                        _ => Page::Setup(cx.new(SetupView::new)),
+                    };
+                    cx.notify();
+                })),
             )
     }
 
@@ -462,23 +514,28 @@ impl ImageEditor {
             .err()
             .map(|e| e.to_string());
         let can_build = !dirty && invalid.is_none() && unbuildable.is_none() && !self.building(cx);
-        let (status, color) = match (&invalid, unbuildable) {
-            (Some(e), _) => (e.clone(), cx.theme().danger),
-            (None, Some(e)) => (format!("Can be saved, not built: {e}"), cx.theme().warning),
-            (None, None) => ("Config is valid".to_string(), cx.theme().success),
+        let (icon, status, color) = match (&invalid, unbuildable) {
+            (Some(e), _) => (IconName::CircleX, e.clone(), cx.theme().danger),
+            (None, Some(e)) => (
+                IconName::TriangleAlert,
+                format!("Can be saved, not built: {e}"),
+                cx.theme().warning,
+            ),
+            (None, None) => (
+                IconName::CircleCheck,
+                "Config is valid".to_string(),
+                cx.theme().success,
+            ),
         };
 
-        let field = |label: &'static str, input: &Entity<InputState>| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(Label::new(label))
-                .child(Input::new(input))
-        };
         let distro = |label: &'static str, value: Distro| {
-            Button::new(label)
-                .outline()
+            let button = Button::new(label);
+            let button = if cfg.distro == value {
+                button.primary()
+            } else {
+                button.outline()
+            };
+            button
                 .selected(cfg.distro == value)
                 .label(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -496,92 +553,125 @@ impl ImageEditor {
                     cx.notify();
                 }))
         };
+        let hyprland = Button::new("hyprland");
+        let hyprland = if cfg.desktop == "hyprland" {
+            hyprland.primary()
+        } else {
+            hyprland.outline()
+        };
+        let hyprland = hyprland
+            .selected(cfg.desktop == "hyprland")
+            .label("Hyprland")
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(open) = &mut this.open {
+                    open.draft.desktop = "hyprland".into();
+                    cx.notify();
+                }
+            }));
+
+        let title = match cfg.name.as_str() {
+            "" => "Unnamed image".to_string(),
+            name => name.to_string(),
+        };
+        let subtitle = if dirty { "Unsaved changes" } else { "Saved" };
+        let actions = [
+            Button::new("duplicate")
+                .ghost()
+                .icon(IconName::Copy)
+                .label("Duplicate")
+                .disabled(dirty)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    let Some(open) = &this.open else { return };
+                    let name = open.saved.name.clone();
+                    this.act(window, cx, |store| store.duplicate(&name));
+                }))
+                .into_any_element(),
+            Button::new("delete")
+                .ghost()
+                .icon(IconName::Delete)
+                .label("Delete")
+                .on_click(cx.listener(|this, _, window, cx| this.delete(window, cx)))
+                .into_any_element(),
+            Button::new("save")
+                .outline()
+                .icon(IconName::Check)
+                .label("Save")
+                .disabled(!dirty || invalid.is_some())
+                .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
+                .into_any_element(),
+            Button::new("build")
+                .primary()
+                .icon(IconName::Play)
+                .label("Build ISO")
+                .disabled(!can_build)
+                .on_click(cx.listener(|this, _, _, cx| this.start_build(cx)))
+                .into_any_element(),
+        ];
+
+        let choices = |label: &'static str, buttons: Vec<Button>, cx: &App| {
+            ui::field(label, div().flex().gap_2().children(buttons), cx)
+        };
+        let cell = |label: &'static str, input: &Entity<InputState>, cx: &App| {
+            ui::field(label, Input::new(input), cx)
+                .flex_1()
+                .min_w(px(220.))
+        };
+        let image = ui::card(cx)
+            .child(ui::card_title("Image"))
+            .child(ui::field("Name", Input::new(&self.name), cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_6()
+                    .child(choices(
+                        "Distro",
+                        vec![distro("NixOS", Distro::Nixos), distro("Arch", Distro::Arch)],
+                        cx,
+                    ))
+                    .child(choices("Desktop", vec![hyprland], cx)),
+            );
+        let system = ui::card(cx).child(ui::card_title("System")).child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_3()
+                .child(cell("Hostname", &self.hostname, cx))
+                .child(cell("Locale", &self.locale, cx))
+                .child(cell("Time zone", &self.timezone, cx))
+                .child(cell("Keyboard layout", &self.keyboard, cx)),
+        );
+        let count = self.packages.read(cx).value().split_whitespace().count();
+        let packages = ui::card(cx)
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .child(ui::card_title("Packages"))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(format!("{count} listed, one per line")),
+                    ),
+            )
+            .child(
+                div()
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .child(Textarea::new(&self.packages)),
+            );
 
         div()
-            .id("form")
             .flex_1()
+            .min_w_0()
             .h_full()
-            .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_3()
-            .p_4()
-            .child(field("Name", &self.name))
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .child(Label::new("Distro"))
-                    .child(distro("NixOS", Distro::Nixos))
-                    .child(distro("Arch", Distro::Arch)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .child(Label::new("Desktop"))
-                    .child(
-                        Button::new("hyprland")
-                            .outline()
-                            .selected(cfg.desktop == "hyprland")
-                            .label("Hyprland")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(open) = &mut this.open {
-                                    open.draft.desktop = "hyprland".into();
-                                    cx.notify();
-                                }
-                            })),
-                    ),
-            )
-            .child(field("Hostname", &self.hostname))
-            .child(field("Locale", &self.locale))
-            .child(field("Time zone", &self.timezone))
-            .child(field("Keyboard layout", &self.keyboard))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(Label::new("Packages (one per line)"))
-                    .child(Textarea::new(&self.packages)),
-            )
-            .child(div().text_color(color).child(status))
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(
-                        Button::new("save")
-                            .primary()
-                            .label("Save")
-                            .disabled(!dirty || invalid.is_some())
-                            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
-                    )
-                    .child(
-                        Button::new("build")
-                            .label("Build ISO")
-                            .disabled(!can_build)
-                            .on_click(cx.listener(|this, _, _, cx| this.start_build(cx))),
-                    )
-                    .child(
-                        Button::new("duplicate")
-                            .label("Duplicate")
-                            .disabled(dirty)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                let Some(open) = &this.open else { return };
-                                let name = open.saved.name.clone();
-                                this.act(window, cx, |store| store.duplicate(&name));
-                            })),
-                    )
-                    .child(
-                        Button::new("delete")
-                            .danger()
-                            .label("Delete")
-                            .on_click(cx.listener(|this, _, window, cx| this.delete(window, cx))),
-                    ),
-            )
+            .child(ui::header(title, subtitle, actions, cx))
+            .child(ui::body(
+                "form",
+                [ui::banner(icon, color, status, cx), image, system, packages],
+            ))
     }
 }
 
@@ -604,18 +694,19 @@ impl Render for ImageEditor {
                 .child(page)
                 .into_any_element(),
             (None, Some(cfg)) => self.form(cfg, cx).into_any_element(),
-            (None, None) => div()
-                .flex_1()
-                .p_4()
-                .child(Label::new(
-                    "Select an image, or create one from the embedded template.",
-                ))
-                .into_any_element(),
+            (None, None) => ui::empty(
+                "No image open",
+                "Select an image, or create one from the embedded template.",
+                cx,
+            )
+            .flex_1()
+            .into_any_element(),
         };
-        let message = self
-            .message
-            .clone()
-            .map(|m| div().p_2().text_color(cx.theme().danger).child(m));
+        let message = self.message.clone().map(|m| {
+            div()
+                .p_2()
+                .child(ui::banner(IconName::CircleX, cx.theme().danger, m, cx))
+        });
         div()
             .size_full()
             .flex()

@@ -1,7 +1,7 @@
 //! Which host tools are there. The check itself is in `sprue_core`.
+use crate::ui;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::label::Label;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName};
 use gpui_kit::*;
 use sprue_core::backend::ToolCheck;
 use sprue_core::job::check_setup;
@@ -39,10 +39,10 @@ impl SetupView {
 impl Render for SetupView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.tools.iter().flatten().map(|(tool, to_build)| {
-            let (mark, color) = match (tool.found, to_build) {
-                (true, _) => ("✓", cx.theme().success),
-                (false, true) => ("✗", cx.theme().danger),
-                (false, false) => ("✗", cx.theme().warning),
+            let (icon, color) = match (tool.found, to_build) {
+                (true, _) => (IconName::CircleCheck, cx.theme().success),
+                (false, true) => (IconName::CircleX, cx.theme().danger),
+                (false, false) => (IconName::TriangleAlert, cx.theme().warning),
             };
             let need = if *to_build {
                 "needed to build"
@@ -54,41 +54,57 @@ impl Render for SetupView {
             } else {
                 format!("missing: {}", tool.hint)
             };
-            div()
-                .flex()
-                .flex_col()
+            ui::card(cx)
+                .flex_row()
+                .items_start()
+                .child(Icon::new(icon).flex_none().mt_1().text_color(color))
                 .child(
                     div()
-                        .text_color(color)
-                        .child(format!("{mark} {} ({need})", tool.name)),
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .items_center()
+                                .child(ui::card_title(tool.name.clone()))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(need),
+                                ),
+                        )
+                        .child(div().text_sm().child(detail)),
                 )
-                .child(div().text_sm().child(detail))
         });
+        let rows: Vec<Div> = rows.collect();
+        let recheck = Button::new("recheck")
+            .outline()
+            .icon(IconName::RefreshCw)
+            .label(if self.tools.is_some() {
+                "Check again"
+            } else {
+                "Checking…"
+            })
+            .disabled(self.tools.is_none())
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.tools = None;
+                this._check = check(cx);
+                cx.notify();
+            }));
         div()
-            .id("setup")
             .size_full()
-            .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_2()
-            .p_4()
-            .child(Label::new("Setup check"))
-            .children(rows)
-            .child(
-                div().flex().child(
-                    Button::new("recheck")
-                        .label(if self.tools.is_some() {
-                            "Check again"
-                        } else {
-                            "Checking…"
-                        })
-                        .disabled(self.tools.is_none())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.tools = None;
-                            this._check = check(cx);
-                            cx.notify();
-                        })),
-                ),
-            )
+            .child(ui::header(
+                "Setup check",
+                "Host tools Sprue needs",
+                [recheck.into_any_element()],
+                cx,
+            ))
+            .child(ui::body("setup", rows))
     }
 }

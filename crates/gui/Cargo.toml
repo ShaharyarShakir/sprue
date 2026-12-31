@@ -10,3 +10,7 @@ keywords.workspace = true
 [dependencies]
 sprue-core = { path = "../core" }
 gpui-kit.workspace = true
+
+[features]
+# Lets a script click through the real window and take screenshots (debug only).
+driver = ["gpui-kit/driver"]

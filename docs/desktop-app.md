@@ -13,3 +13,12 @@ Images are stored in `$XDG_CONFIG_HOME/sprue/images/<name>.toml`
 
 Run: `nix develop -c cargo run -p sprue-gui`. GPUI loads the Vulkan and Wayland
 libraries at run time, so use the dev shell.
+
+## Look
+One dark theme, `crates/gui/src/theme.json`, in the colours of `assets/sprue.svg`.
+Shared layout is in `ui.rs`.
+
+To script the real window (debug builds only), build with `--features driver`
+and send commands such as `click label:Save` with `GPUI_KIT_DRIVER=stdin`.
+GPUI cannot take screenshots on Linux: run it in a headless `sway` and use
+`grim`.
