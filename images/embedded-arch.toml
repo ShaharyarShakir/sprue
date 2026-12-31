@@ -10,6 +10,7 @@ keyboard = "us"
 [install]
 mode = "online"
 
-# pacman package names. Brave and VS Code come from the AUR: not supported yet.
+# pacman package names; `aur` takes only the reviewed packages Sprue knows.
 [arch]
 packages = ["git", "gcc", "arm-none-eabi-gcc", "arm-none-eabi-newlib", "cmake", "gdb", "openocd", "minicom"]
+aur = ["brave-bin", "visual-studio-code-bin"]

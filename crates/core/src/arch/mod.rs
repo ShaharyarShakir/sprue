@@ -16,6 +16,19 @@ const BUILD_SH: &str = include_str!("files/build.sh");
 const IMAGE: &str = "docker.io/library/archlinux:latest";
 /// Always added, on top of the config's packages.
 const DESKTOP: &[&str] = &["hyprland", "kitty"];
+/// The only AUR packages that can be built, each at the commit whose PKGBUILD
+/// was reviewed. Read the new PKGBUILD before moving a pin.
+const AUR: &[(&str, &str)] = &[
+    ("brave-bin", "a8514a13ab510ec645f8b2c81ba3e48ba58878be"),
+    (
+        "visual-studio-code-bin",
+        "4f3dc3ef8fdf372b70b5293e1d768bab79b07e6a",
+    ),
+];
+
+fn aur_names(cfg: &Config) -> impl Iterator<Item = &str> {
+    cfg.arch.iter().flat_map(|a| &a.aur).map(String::as_str)
+}
 
 pub struct ArchBackend;
 
@@ -41,6 +54,13 @@ fn check_supported(cfg: &Config) -> Result<()> {
     if cfg.install.mode != InstallMode::Online {
         return bad("offline install is not supported yet".into());
     }
+    if let Some(p) = aur_names(cfg).find(|p| !AUR.iter().any(|(name, _)| name == p)) {
+        let known: Vec<_> = AUR.iter().map(|(name, _)| *name).collect();
+        return bad(format!(
+            "AUR package '{p}' is not supported (only {})",
+            known.join(", ")
+        ));
+    }
     Ok(())
 }
 
@@ -61,7 +81,17 @@ fn generate(cfg: &Config, work: &Path) -> Result<()> {
         packages.push_str(p);
         packages.push('\n');
     }
+    // One "name commit" line each, taken from `AUR`, never from the config.
+    let mut aur = String::new();
+    for (name, commit) in AUR {
+        if aur_names(cfg).any(|p| p == *name) {
+            packages.push_str(name);
+            packages.push('\n');
+            aur.push_str(&format!("{name} {commit}\n"));
+        }
+    }
     write(profile.join("packages"), &packages)?;
+    write(profile.join("aur"), &aur)?;
     write(work.join("build.sh"), BUILD_SH)
 }
 
@@ -192,6 +222,25 @@ mod tests {
             BUILD_SH
         );
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn aur_packages_are_pinned() {
+        let dir = std::env::temp_dir().join(format!("sprue_aur_{}", std::process::id()));
+        generate(&example(), &dir).unwrap();
+        let aur = std::fs::read_to_string(dir.join("profile/aur")).unwrap();
+        assert_eq!(aur.lines().count(), 2);
+        assert!(aur.starts_with("brave-bin a8514a13"));
+        let list = std::fs::read_to_string(dir.join("profile/packages")).unwrap();
+        assert!(list.ends_with("brave-bin\nvisual-studio-code-bin\n"));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn rejects_unreviewed_aur_package() {
+        let mut c = example();
+        c.arch.as_mut().unwrap().aur.push("yay-bin".into());
+        assert!(check_supported(&c).is_err());
     }
 
     #[test]

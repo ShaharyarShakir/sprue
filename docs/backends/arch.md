@@ -4,8 +4,10 @@
   `pkexec podman run`. Rootless fails (pacstrap cannot mount `/dev`).
   `SPRUE_ROOT_HELPER` replaces `pkexec`. Cancel is a flag file in the work dir.
 - Try: `nix develop -c cargo run -p sprue-core --example arch -- images/embedded-arch.toml`
-- `brave-bin` and `visual-studio-code-bin` come from the AUR. Build them as a
-  non-root user into a local repo. Show the PKGBUILDs to the owner first.
+- `brave-bin` and `visual-studio-code-bin` come from the AUR (`[arch] aur`),
+  built as a non-root user into a local repo. Each is pinned to a reviewed
+  commit in `arch/mod.rs`; show the owner the new PKGBUILD before moving a pin.
+  The installer must carry these packages into the installed system.
 - Make the installed system match the config, not only the live system.
 - Offer a pinned package archive date for repeatable builds.
 - Study omacom-io/omarchy-iso for installer and offline mirror ideas.

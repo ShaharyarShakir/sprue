@@ -13,6 +13,8 @@
   in the app. Built as root and booted in a VM (2026-12-31); cancel of a real
   root build not tried. Next: AUR packages, installer, install
   test, app support.
+- Arch AUR packages (branch feat/arch-aur): written, unit tests pass, no ISO
+  built with them yet. Waiting for the owner to approve the PKGBUILDs.
 
 ## Facts checked (2026-12-28)
 - crates.io: gpui 0.3.0; gpui-component 1.2.0 depends on `gpui =0.3.0` (aligned). Added via `gpui-kit` 1.2.0.
