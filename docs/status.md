@@ -7,8 +7,9 @@
 - Build view: merged. Buttons not yet clicked by hand.
 - Result view (open folder, boot in VM, install test): merged. A full
   install test has not been run from the app.
-- History and setup check: PR in review. Not yet clicked by hand. Last part of
+- History and setup check: merged. Last part of
   milestone 3.
+- README, icon, licence and repo metadata: PR in review.
 - Milestone 4 (Arch) started: live ISO build in core, not yet installable or
   in the app. Built as root and booted in a VM (2026-12-31); cancel of a real
   root build not tried. Next: installer, install
