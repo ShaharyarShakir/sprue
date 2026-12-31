@@ -1,9 +1,34 @@
-# Sprue
+<p align="center">
+  <img src="assets/sprue.svg" width="128" alt="Sprue icon">
+</p>
 
-One TOML config in, a custom installable OS image out.
+<h1 align="center">Sprue</h1>
 
-A sprue is the channel metal is poured through to fill a mould. Sprue does the
-same for systems: define once, cast identical copies.
+<p align="center">
+  <b>Build your own NixOS installer ISO from one TOML file.</b><br>
+  A desktop app in Rust that builds the image, boots it in a VM and tests that it installs.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence">
+  <img src="https://img.shields.io/badge/Rust-2021-orange?logo=rust" alt="Rust 2021">
+  <img src="https://img.shields.io/badge/host-x86__64%20Linux-lightgrey?logo=linux&logoColor=white" alt="x86_64 Linux">
+</p>
+
+Setting up a new machine means installing the same tools by hand. With Sprue you
+list the desktop, packages and settings once, build an ISO, and install the same
+system again and again. It calls the official build tools and does not replace
+them.
+
+A sprue is the channel metal is poured through to fill a mould: define once, cast
+identical copies.
+
+- **One config file** for the distro, desktop, packages, locale and keyboard.
+- **Automatic install test:** installs the ISO into a blank UEFI VM, reboots and
+  checks the system.
+- **A record of every build:** tool versions, config hash and ISO SHA-256.
+- **No secrets in the image:** the installer asks for the password, and asks
+  before it erases a disk.
 
 ## Status
 
@@ -12,12 +37,10 @@ Work in progress.
 | Part | State |
 | --- | --- |
 | NixOS backend: installer ISO and VM install test | works |
-| Desktop app (GPUI): image list and editor | works |
-| Desktop app: build with stages, live log, cancel, retry | works |
-| Desktop app: result, boot in VM, install test | works |
-| Desktop app: history, setup check | not yet |
-| Arch backend | not yet |
+| Desktop app (GPUI): images, build, result, history, setup check | works |
+| Arch backend: live ISO with AUR packages | builds and boots; no installer yet, not in the app |
 | CLI, TUI | not yet |
+| Ubuntu, Fedora Atomic, Windows | planned |
 
 ## Requirements
 
@@ -33,6 +56,15 @@ Create, import, edit, duplicate and delete images. They are saved in
 `~/.config/sprue/images/`. Saving rewrites the file, so TOML comments are lost.
 **Build ISO** builds the saved image and shows its stages and log. From the
 result you can open the ISO folder, boot it in a VM or run the install test.
+**History** lists past builds and their logs; **Setup check** shows which host
+tools are missing.
+
+To show the icon in your launcher and taskbar:
+
+    install -Dm644 assets/sprue.svg ~/.local/share/icons/hicolor/scalable/apps/sprue.svg
+    install -Dm644 assets/sprue.desktop ~/.local/share/applications/sprue.desktop
+
+The launcher entry runs `sprue-gui` from your `PATH`.
 
 ## Build an ISO
 
@@ -88,3 +120,7 @@ password; neither is stored in the config or the ISO.
 
 `crates/core` holds all logic; `gui`, `cli` and `tui` are frontends. See
 [`docs/`](docs/). Standard CI runners cannot run the KVM install test.
+
+## Licence
+
+[MIT](LICENSE)

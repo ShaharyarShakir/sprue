@@ -6,6 +6,9 @@ members = ["crates/core", "crates/cli", "crates/tui", "crates/gui"]
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+description = "Build a custom installable OS image from one TOML file"
+repository = "https://github.com/ShaharyarShakir/sprue"
+keywords = ["nixos", "archlinux", "iso", "installer", "gpui"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sprue
+GenericName=OS image builder
+Comment=Build a custom installable OS image from one config file
+Exec=sprue-gui
+Icon=sprue
+Categories=Development;
+Keywords=iso;nixos;arch;installer;image;
+StartupWMClass=sprue
