@@ -101,6 +101,8 @@ fn podman_command(work: &Path) -> Command {
     let mut volume = work.as_os_str().to_owned();
     volume.push(":/work");
     let mut c = Command::new(helper);
+    // pkexec refuses a SHELL missing from /etc/shells, as `nix develop` sets.
+    c.env("SHELL", "/bin/sh");
     c.args(["podman", "run", "--rm", "--privileged", "--pull=newer"])
         .arg("--volume")
         .arg(volume)
