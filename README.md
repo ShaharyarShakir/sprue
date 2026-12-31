@@ -15,6 +15,10 @@
   <img src="https://img.shields.io/badge/host-x86__64%20Linux-lightgrey?logo=linux&logoColor=white" alt="x86_64 Linux">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/editor.png" width="800" alt="Sprue desktop app editing an image: sidebar of images, config cards and a Build ISO button">
+</p>
+
 Setting up a new machine means installing the same tools by hand. With Sprue you
 list the desktop, packages and settings once, build an ISO, and install the same
 system again and again. It calls the official build tools and does not replace

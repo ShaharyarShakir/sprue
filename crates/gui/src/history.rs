@@ -1,7 +1,7 @@
 //! Past jobs and their logs. The list comes from `sprue_core::history`.
-use gpui_kit::component::button::Button;
-use gpui_kit::component::label::Label;
-use gpui_kit::component::ActiveTheme as _;
+use crate::ui;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, IconName};
 use gpui_kit::*;
 use sprue_core::history::{self, HistoryEntry, Outcome};
 use sprue_core::job::JobKind;
@@ -45,40 +45,53 @@ impl HistoryView {
         let log = entry.log.clone();
         let open_log = log.is_file().then(|| {
             Button::new(("log", i))
+                .ghost()
+                .icon(IconName::ExternalLink)
                 .label("Open log")
                 .on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&log)))
         });
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .pb_2()
-            .border_b_1()
-            .border_color(cx.theme().border)
+        ui::card(cx)
+            .gap_2()
             .child(
                 div()
                     .flex()
                     .gap_3()
                     .items_center()
-                    .child(Label::new(entry.image.clone()))
+                    .child(div().size(px(8.)).flex_none().rounded_full().bg(color))
+                    .child(ui::card_title(entry.image.clone()))
                     .child(div().text_color(color).child(text))
                     .child(
                         div()
                             .flex_1()
+                            .text_sm()
                             .text_color(cx.theme().muted_foreground)
                             .child(history::age(entry.started)),
                     )
                     .children(open_log),
             )
-            .children(detail.map(|d| div().text_sm().child(d)))
+            .children(detail.map(|d| {
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(d)
+            }))
     }
 }
 
 impl Render for HistoryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = match &self.entries {
-            Err(e) => vec![div().text_color(cx.theme().danger).child(e.clone())],
-            Ok(entries) if entries.is_empty() => vec![div().child("No builds yet.")],
+        let rows = match &self.entries {
+            Err(e) => vec![ui::banner(
+                IconName::CircleX,
+                cx.theme().danger,
+                e.clone(),
+                cx,
+            )],
+            Ok(entries) if entries.is_empty() => vec![ui::empty(
+                "No builds yet",
+                "Finished builds and install tests show up here.",
+                cx,
+            )],
             Ok(entries) => entries
                 .iter()
                 .enumerate()
@@ -86,14 +99,10 @@ impl Render for HistoryView {
                 .collect(),
         };
         div()
-            .id("history")
             .size_full()
-            .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_2()
-            .p_4()
-            .child(Label::new("History"))
-            .children(body)
+            .child(ui::header("History", "Past builds and their logs", [], cx))
+            .child(ui::body("history", rows))
     }
 }

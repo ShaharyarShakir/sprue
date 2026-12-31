@@ -1,0 +1,45 @@
+{
+  "name": "Sprue",
+  "themes": [
+    {
+      "name": "Sprue Dark",
+      "mode": "dark",
+      "radius": 8,
+      "radius.lg": 12,
+      "colors": {
+        "background": "#15171c",
+        "foreground": "#e8eaee",
+        "border": "#2a2f39",
+        "input.border": "#343a46",
+        "ring": "#f7882f",
+        "caret": "#f7882f",
+        "selection.background": "#f7882f55",
+        "muted.background": "#20242c",
+        "muted.foreground": "#8d95a3",
+        "accent.background": "#272c36",
+        "accent.foreground": "#e8eaee",
+        "primary.background": "#f7882f",
+        "primary.hover.background": "#ff9a45",
+        "primary.active.background": "#e2741c",
+        "primary.foreground": "#1c1006",
+        "secondary.background": "#242933",
+        "secondary.hover.background": "#2d333f",
+        "secondary.active.background": "#353c4a",
+        "secondary.foreground": "#e8eaee",
+        "success.background": "#3fbf7f",
+        "success.foreground": "#06210f",
+        "warning.background": "#e5b53b",
+        "warning.foreground": "#221a02",
+        "danger.background": "#ef6461",
+        "danger.foreground": "#240706",
+        "group_box.background": "#1b1e25",
+        "popover.background": "#1b1e25",
+        "popover.foreground": "#e8eaee",
+        "sidebar.background": "#101216",
+        "sidebar.foreground": "#e8eaee",
+        "sidebar.border": "#23272f",
+        "scrollbar.thumb.background": "#3a4150"
+      }
+    }
+  ]
+}
