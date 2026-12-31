@@ -1,4 +1,5 @@
 //! Sprue core: config, backends, job events, build records.
+pub mod arch;
 pub mod backend;
 pub mod config;
 pub mod error;
