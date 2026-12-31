@@ -1,6 +1,9 @@
 # Arch backend (second)
 - Apply the config to a copy of an archiso profile.
-- Run `mkarchiso` in a privileged Arch container (Podman by default).
+- Run `mkarchiso` in a privileged Arch container (Podman by default), as root:
+  `pkexec podman run`. Rootless fails (pacstrap cannot mount `/dev`).
+  `SPRUE_ROOT_HELPER` replaces `pkexec`. Cancel is a flag file in the work dir.
+- Try: `nix develop -c cargo run -p sprue-core --example arch -- images/embedded-arch.toml`
 - `brave-bin` and `visual-studio-code-bin` come from the AUR. Build them as a
   non-root user into a local repo. Show the PKGBUILDs to the owner first.
 - Make the installed system match the config, not only the live system.

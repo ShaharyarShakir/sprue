@@ -5,6 +5,7 @@ use crate::events::JobContext;
 use crate::{Error, Result};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -43,7 +44,29 @@ fn pump(r: impl Read + Send + 'static, is_stdout: bool, tx: Sender<(bool, String
 }
 
 /// Run to completion and return stdout.
-pub fn run(step: &str, mut cmd: Command, dirs: &BuildDirs, ctx: &JobContext) -> Result<String> {
+pub fn run(step: &str, cmd: Command, dirs: &BuildDirs, ctx: &JobContext) -> Result<String> {
+    run_inner(step, cmd, None, dirs, ctx)
+}
+
+/// Like [`run`], for a process we may not be allowed to kill (it runs as
+/// root): cancelling creates `flag`, and the process is expected to exit.
+pub fn run_cancel_by_file(
+    step: &str,
+    cmd: Command,
+    flag: &Path,
+    dirs: &BuildDirs,
+    ctx: &JobContext,
+) -> Result<String> {
+    run_inner(step, cmd, Some(flag), dirs, ctx)
+}
+
+fn run_inner(
+    step: &str,
+    mut cmd: Command,
+    flag: Option<&Path>,
+    dirs: &BuildDirs,
+    ctx: &JobContext,
+) -> Result<String> {
     if ctx.cancel.is_cancelled() {
         return Err(Error::Cancelled);
     }
@@ -62,9 +85,18 @@ pub fn run(step: &str, mut cmd: Command, dirs: &BuildDirs, ctx: &JobContext) -> 
     let mut stdout = String::new();
     loop {
         if ctx.cancel.is_cancelled() {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(Error::Cancelled);
+            match flag {
+                None => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(Error::Cancelled);
+                }
+                // Keep draining output until it has stopped.
+                Some(flag) => std::fs::write(flag, "").map_err(|source| Error::Io {
+                    path: flag.to_owned(),
+                    source,
+                })?,
+            }
         }
         match rx.recv_timeout(Duration::from_millis(200)) {
             Ok((is_stdout, line)) => {
@@ -82,6 +114,9 @@ pub fn run(step: &str, mut cmd: Command, dirs: &BuildDirs, ctx: &JobContext) -> 
     let status = child
         .wait()
         .map_err(|e| step_error(step, e.to_string(), dirs))?;
+    if ctx.cancel.is_cancelled() {
+        return Err(Error::Cancelled);
+    }
     if !status.success() {
         return Err(step_error(step, status.to_string(), dirs));
     }
@@ -110,6 +145,31 @@ mod tests {
         assert_eq!(run("echo", c, &d, &ctx).unwrap(), "$(not a shell)\n");
         let e = run("boom", Command::new("false"), &d, &ctx).unwrap_err();
         assert!(e.to_string().contains("boom") && e.to_string().contains("log"));
+        std::fs::remove_dir_all(d.work).ok();
+    }
+
+    #[test]
+    fn cancel_by_file_waits_for_the_process() {
+        let d = dirs("flag");
+        let (ctx, _rx) = JobContext::new();
+        let cancel = ctx.cancel.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            cancel.cancel();
+        });
+        let flag = d.work.join("cancel");
+        let mut c = Command::new("sh");
+        c.args([
+            "-c",
+            "while [ ! -e \"$1\" ]; do sleep 0.1; done; echo stopped",
+            "sh",
+        ])
+        .arg(&flag);
+        let r = run_cancel_by_file("flag", c, &flag, &d, &ctx);
+        assert!(matches!(r, Err(Error::Cancelled)));
+        assert!(std::fs::read_to_string(&d.log_file)
+            .unwrap()
+            .ends_with("stopped\n"));
         std::fs::remove_dir_all(d.work).ok();
     }
 

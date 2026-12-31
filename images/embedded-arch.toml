@@ -1,0 +1,15 @@
+schema_version = 1
+name = "embedded-arch"
+distro = "arch"
+desktop = "hyprland"
+hostname = "devbox"
+locale = "en_US.UTF-8"
+timezone = "Asia/Karachi"
+keyboard = "us"
+
+[install]
+mode = "online"
+
+# pacman package names. Brave and VS Code come from the AUR: not supported yet.
+[arch]
+packages = ["git", "gcc", "arm-none-eabi-gcc", "arm-none-eabi-newlib", "cmake", "gdb", "openocd", "minicom"]
