@@ -5,9 +5,11 @@
 - Milestone 3 (desktop app) started. GPUI window: merged.
 - Image list and editor, README: merged. Editor clicks not yet checked by hand.
 - Build view: merged. Buttons not yet clicked by hand.
-- Result view (open folder, boot in VM, install test): PR in review. A full
+- Result view (open folder, boot in VM, install test): merged. A full
   install test has not been run from the app.
-- Next: history, setup check.
+- History and setup check: PR in review. Not yet clicked by hand. Last part of
+  milestone 3.
+- Next: owner hand check, then the Arch backend (milestone 4).
 
 ## Facts checked (2026-12-28)
 - crates.io: gpui 0.3.0; gpui-component 1.2.0 depends on `gpui =0.3.0` (aligned). Added via `gpui-kit` 1.2.0.
