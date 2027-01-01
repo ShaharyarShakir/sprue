@@ -31,5 +31,5 @@ cargo run -p sprue-core --example nixos -- images/embedded.toml
 ```
 
 Add `--test` to install the ISO into a blank virtual machine and check it (see
-[Testing](/testing/)). Output and logs go to
+[Testing](../testing/)). Output and logs go to
 `~/.local/share/sprue/builds/<name>/`.
