@@ -1,0 +1,150 @@
+---
+import { Image } from 'astro:assets';
+import editor from '../../../docs/screenshots/editor.png';
+import Pour from './Pour.astro';
+
+const steps = [
+  ['Define', 'One TOML file: distro, desktop, packages, locale, keyboard.'],
+  ['Build', 'Sprue drives the official tools and records versions and hashes.'],
+  ['Boot', 'Try the ISO in a virtual machine straight from the app.'],
+  ['Verify', 'Install to a blank disk, reboot, check what you asked for.'],
+];
+const checks = ['package git', 'package openocd', 'hyprland', 'greetd', 'NetworkManager', 'group dialout'];
+const distros = [
+  ['NixOS', 'works', 'ok'],
+  ['Arch', 'in progress', 'soon'],
+  ['Ubuntu', 'planned', ''],
+  ['Fedora Atomic', 'planned', ''],
+  ['Windows', 'planned', ''],
+];
+---
+
+<div class="sprue-home not-content">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">OS image builder, written in Rust</p>
+      <h1>One file.<br /><span>Identical machines.</span></h1>
+      <p class="lede">
+        Stop setting up the same computer by hand. Describe your system once, get an installer ISO,
+        and cast it as many times as you like.
+      </p>
+      <p class="actions">
+        <a class="primary" href="getting-started/">Get started →</a>
+        <a href="https://github.com/ShaharyarShakir/sprue">View on GitHub</a>
+      </p>
+    </div>
+    <Pour />
+  </section>
+
+  <ol class="steps">
+    {steps.map(([title, text]) => (
+      <li><h2>{title}</h2><p>{text}</p></li>
+    ))}
+  </ol>
+
+  <section class="shot">
+    <h2>A real desktop app, not a pile of scripts</h2>
+    <p>Edit the config, press <strong>Build ISO</strong>, watch the log.</p>
+    <Image src={editor} alt="The Sprue desktop app editing an image" widths={[700, 1200]} sizes="(max-width: 70rem) 100vw, 70rem" />
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>“It built” is not enough</h2>
+      <p>
+        The install test boots the ISO, answers the installer over a serial console, reboots from
+        the virtual disk, logs in and checks the system.
+      </p>
+      <a href="testing/">What it covers, and what it does not →</a>
+    </div>
+    <div class="terminal" aria-label="Examples of what the install test checks">
+      <p class="cmd">$ cargo run -p sprue-core --example nixos -- images/embedded.toml --test</p>
+      {checks.map((c) => <p><b>ok</b> {c}</p>)}
+      <p class="dim">…</p>
+    </div>
+  </section>
+
+  <section class="distros">
+    <h2>Where it runs today</h2>
+    <ul>
+      {distros.map(([name, state, kind]) => (
+        <li class={kind}><strong>{name}</strong><span>{state}</span></li>
+      ))}
+    </ul>
+    <p class="actions center"><a class="primary" href="getting-started/">Build your first ISO →</a></p>
+  </section>
+</div>
+
+<style is:global>
+  /* The home page brings its own heading and needs the full width. */
+  body:has(.sprue-home) { --sl-content-width: 70rem; }
+  body:has(.sprue-home) .content-panel:has(h1#_top) { display: none; }
+  body:has(.sprue-home) .content-panel { border: 0; }
+</style>
+
+<style>
+  h1, h2, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  .sprue-home { display: flex; flex-direction: column; gap: clamp(4rem, 9vw, 7rem); }
+  section h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.2; color: #e8eaee; }
+  p { color: #8d95a3; }
+
+  .hero {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 3rem;
+    align-items: center;
+    padding-top: 2rem;
+    background: radial-gradient(34% 50% at 75% 50%, #f7882f14, transparent);
+  }
+  .eyebrow { color: #f7882f; font: 600 0.85rem var(--__sl-font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font-size: clamp(2.8rem, 6.5vw, 4.8rem); line-height: 1.02; letter-spacing: -0.035em; color: #e8eaee; margin: 1rem 0 1.5rem; }
+  h1 span { background: linear-gradient(100deg, #ffc24b, #f4641f); background-clip: text; color: transparent; }
+  .lede { font-size: 1.2rem; max-width: 32rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+  .center { justify-content: center; }
+  .actions a {
+    padding: 0.8rem 1.4rem;
+    border: 1px solid #343a46;
+    border-radius: 8px;
+    color: #e8eaee;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .actions a:hover { border-color: #f7882f; }
+  .actions a.primary { background: #f7882f; border-color: #f7882f; color: #1c1006; box-shadow: 0 0 32px #f7882f55; }
+  .actions a.primary:hover { background: #ff9a45; }
+
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; counter-reset: step; }
+  .steps li { counter-increment: step; border-top: 2px solid #2a2f39; padding-top: 1.25rem; }
+  .steps li::before { content: '0' counter(step); color: #f7882f; font: 700 0.9rem var(--__sl-font-mono); }
+  .steps h2 { font-size: 1.3rem; color: #e8eaee; margin: 0.25rem 0 0.5rem; }
+
+  .shot { text-align: center; }
+  .shot p { margin: 0.75rem 0 2.5rem; }
+  .shot strong { color: #f7882f; }
+  .shot img { width: 100%; height: auto; border: 1px solid #2a2f39; border-radius: 12px; box-shadow: 0 30px 100px #f7882f26; }
+
+  .split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 3rem; align-items: center; }
+  .split p { margin: 1rem 0; }
+  .split a { color: #ff9a45; }
+  .terminal { background: #101216; border: 1px solid #2a2f39; border-radius: 12px; padding: 1.5rem; font: 0.9rem/1.9 var(--__sl-font-mono); min-width: 0; }
+  .terminal p { margin: 0; color: #e8eaee; }
+  .terminal .cmd { color: #8d95a3; margin-bottom: 0.75rem; overflow-wrap: anywhere; }
+  .terminal .dim { color: #8d95a3; }
+  .terminal b { color: #3fbf7f; margin-right: 0.75rem; }
+
+  .distros { text-align: center; padding-bottom: 3rem; }
+  .distros ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 2rem; }
+  .distros li { display: flex; flex-direction: column; min-width: 10rem; padding: 1rem; background: #1b1e25; border: 1px solid #2a2f39; border-radius: 12px; color: #8d95a3; }
+  .distros li span { font: 0.8rem var(--__sl-font-mono); }
+  .distros li.ok { border-color: #3fbf7f; color: #e8eaee; }
+  .distros li.ok span { color: #3fbf7f; }
+  .distros li.soon { border-color: #e5b53b; color: #e8eaee; }
+  .distros li.soon span { color: #e5b53b; }
+
+  @media (max-width: 60rem) {
+    .hero, .split { grid-template-columns: minmax(0, 1fr); }
+    .steps { grid-template-columns: 1fr 1fr; }
+  }
+</style>

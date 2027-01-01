@@ -2,35 +2,8 @@
 title: Sprue
 description: Build your own installer ISO from one TOML file.
 template: splash
-hero:
-  tagline: Build your own installer ISO from one TOML file. Define once, cast identical copies.
-  image:
-    file: ../../../../assets/sprue.svg
-  actions:
-    - text: Get started
-      link: getting-started/
-      icon: right-arrow
-    - text: GitHub
-      link: https://github.com/ShaharyarShakir/sprue
-      icon: external
-      variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import Home from '../../components/Home.astro';
 
-<CardGrid>
-  <Card title="One config file" icon="document">
-    Distro, desktop, packages, locale and keyboard.
-  </Card>
-  <Card title="Install tested" icon="approve-check">
-    Installs the ISO into a blank UEFI VM, reboots and checks the system.
-  </Card>
-  <Card title="Recorded builds" icon="list-format">
-    Tool versions, config hash and ISO SHA-256 for each build.
-  </Card>
-  <Card title="No secrets in the image" icon="warning">
-    The installer asks for the password, and asks before it erases a disk.
-  </Card>
-</CardGrid>
-
-![The Sprue desktop app editing an image](../../../../docs/screenshots/editor.png)
+<Home />

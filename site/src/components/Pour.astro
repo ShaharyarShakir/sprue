@@ -1,0 +1,80 @@
+---
+// One pour, split by runners into identical castings: the shape of the icon.
+const castings = [
+  { x: 20, label: 'laptop' },
+  { x: 190, label: 'desktop' },
+  { x: 360, label: 'vm' },
+];
+const runners = [
+  'M250 132V196Q250 212 234 212H96Q80 212 80 228V300',
+  'M250 132V300',
+  'M250 132V196Q250 212 266 212H404Q420 212 420 228V300',
+];
+---
+
+<svg class="pour" viewBox="0 0 500 420" role="img" aria-label="One config file poured into three identical machines">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffc24b" />
+      <stop offset="1" stop-color="#f4641f" />
+    </linearGradient>
+    {castings.map((c) => (
+      <clipPath id={`mould-${c.label}`}><rect x={c.x} y="300" width="120" height="84" rx="16" /></clipPath>
+    ))}
+  </defs>
+
+  <path class="funnel" d="M170 20h160a10 10 0 0 1 8 16l-56 78a18 18 0 0 0-4 11v13h-56v-13a18 18 0 0 0-4-11l-56-78a10 10 0 0 1 8-16z" />
+  <text class="file" x="250" y="56">sprue.toml</text>
+
+  {runners.map((d) => <path class="channel" d={d} />)}
+  {runners.map((d) => <path class="melt" d={d} pathLength="100" />)}
+
+  {castings.map((c) => (
+    <g>
+      <g clip-path={`url(#mould-${c.label})`}>
+        <rect class="fill" x={c.x} y="300" width="120" height="84" />
+      </g>
+      <rect class="mould" x={c.x} y="300" width="120" height="84" rx="16" />
+      <text class="host" x={c.x + 60} y="348">devbox</text>
+      <text class="label" x={c.x + 60} y="408">{c.label}</text>
+    </g>
+  ))}
+</svg>
+
+<style>
+  .pour { width: 100%; height: auto; filter: drop-shadow(0 0 40px #f7882f26); }
+  .funnel { fill: url(#metal); }
+  .channel, .melt { fill: none; stroke-linecap: round; stroke-width: 14; }
+  .channel { stroke: #242933; }
+  .melt { stroke: url(#metal); stroke-dasharray: 100; animation: run 6s ease-in-out infinite; }
+  .mould { fill: none; stroke: #343a46; stroke-width: 2; }
+  .fill {
+    fill: url(#metal);
+    transform-origin: 0 384px;
+    animation: fill 6s ease-in-out infinite;
+  }
+  text { text-anchor: middle; font-family: var(--__sl-font-mono); }
+  .file { fill: #1c1006; font-size: 17px; font-weight: 700; }
+  .host { fill: #1c1006; font-size: 18px; font-weight: 700; animation: ink 6s ease-in-out infinite; }
+  .label { fill: #8d95a3; font-size: 14px; }
+
+  @keyframes run {
+    0% { stroke-dashoffset: 100; opacity: 1; }
+    30%, 88% { stroke-dashoffset: 0; opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+  @keyframes fill {
+    0%, 24% { transform: scaleY(0); opacity: 1; }
+    52%, 88% { transform: scaleY(1); opacity: 1; }
+    100% { transform: scaleY(1); opacity: 0; }
+  }
+  /* Light on the empty mould, dark once the metal is behind it. */
+  @keyframes ink {
+    0%, 34% { fill: #e8eaee; }
+    44%, 88% { fill: #1c1006; }
+    100% { fill: #e8eaee; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .melt, .fill, .host { animation: none; }
+  }
+</style>
