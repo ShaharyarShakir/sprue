@@ -6,6 +6,7 @@ pub mod error;
 pub mod events;
 pub mod history;
 pub mod images;
+mod install_test;
 pub mod job;
 pub mod nixos;
 pub mod record;

@@ -1,5 +1,5 @@
 //! Developer driver until the CLI exists:
-//! `cargo run -p sprue-core --example arch -- images/embedded-arch.toml`
+//! `cargo run -p sprue-core --example arch -- images/embedded-arch.toml [--test]`
 use sprue_core::arch::ArchBackend;
 use sprue_core::backend::{Backend, BuildDirs};
 use sprue_core::config::Config;
@@ -8,7 +8,8 @@ use std::path::Path;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let path = args.first().ok_or("usage: arch <config.toml>")?;
+    let path = args.first().ok_or("usage: arch <config.toml> [--test]")?;
+    let test = args.iter().any(|a| a == "--test");
     let cfg = Config::load(Path::new(path))?;
     let backend = ArchBackend;
 
@@ -29,6 +30,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             backend.prepare(&cfg, &dirs, &ctx)?;
             let record = backend.build(&cfg, &dirs, &ctx)?;
             println!("{record:#?}");
+            if test {
+                backend.test(&cfg, Path::new(&record.iso_path), &dirs, &ctx)?;
+            }
             Ok::<_, sprue_core::Error>(())
         })();
         ctx.finish(&result);

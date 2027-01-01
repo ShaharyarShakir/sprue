@@ -8,6 +8,8 @@
 - NixOS install test: boots the release ISO with a serial console, types the
   installer's prompts, reboots from disk, logs in and checks packages, services
   and groups. Needs ~40 GB free.
+- Arch install test: the same flow, logging in to the live system as root.
+  `SPRUE_ROOT_HELPER`/`pkexec` is needed for the build only.
 - It does not check the graphical session, Wi-Fi or real hardware.
 
 Real machine checklist (owner, UEFI, Secure Boot off):
