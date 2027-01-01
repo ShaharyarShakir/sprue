@@ -5,6 +5,8 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   site: 'https://shaharyarshakir.github.io',
   base: '/sprue',
+  // The logo and screenshots live outside site/.
+  vite: { server: { fs: { allow: ['..'] } } },
   integrations: [
     starlight({
       title: 'Sprue',
