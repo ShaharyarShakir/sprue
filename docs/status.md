@@ -7,6 +7,8 @@
 - Build view: merged. Buttons not yet clicked by hand.
 - Result view (open folder, boot in VM, install test): merged. A full
   install test has not been run from the app.
+- Docs site (Astro + Starlight, `site/`): PR in review. Deploys to GitHub Pages
+  from `main`.
 - History and setup check: merged. Last part of
   milestone 3.
 - README, icon, licence and repo metadata: PR in review.
