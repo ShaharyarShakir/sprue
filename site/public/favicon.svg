@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Sprue</title>
+  <!-- A sprue: one pour, split by runners into identical castings. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#262b33"/>
+      <stop offset="1" stop-color="#14171c"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="96" x2="0" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffc24b"/>
+      <stop offset="1" stop-color="#f4641f"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <g fill="url(#metal)">
+    <path d="M160 96h192a12 12 0 0 1 10 19l-72 100a20 20 0 0 0-4 12v45h-60v-45a20 20 0 0 0-4-12l-72-100a12 12 0 0 1 10-19z"/>
+    <path d="M122 250h268a20 20 0 0 1 20 20v62h-40v-42H142v42h-40v-62a20 20 0 0 1 20-20z"/>
+    <rect x="68" y="316" width="108" height="100" rx="20"/>
+    <rect x="336" y="316" width="108" height="100" rx="20"/>
+  </g>
+</svg>

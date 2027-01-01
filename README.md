@@ -125,6 +125,10 @@ password; neither is stored in the config or the ISO.
 `crates/core` holds all logic; `gui`, `cli` and `tui` are frontends. See
 [`docs/`](docs/). Standard CI runners cannot run the KVM install test.
 
+## Docs site
+
+    cd site && pnpm install && pnpm dev
+
 ## Licence
 
 [MIT](LICENSE)

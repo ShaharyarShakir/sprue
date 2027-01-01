@@ -1,0 +1,44 @@
+/* The desktop app's colours, from crates/gui/src/theme.json. Keep in step. */
+:root {
+  --sl-color-white: #e8eaee;
+  --sl-color-gray-1: #e8eaee;
+  --sl-color-gray-2: #c3c8d1;
+  --sl-color-gray-3: #8d95a3;
+  --sl-color-gray-4: #3a4150;
+  --sl-color-gray-5: #2a2f39;
+  --sl-color-gray-6: #1b1e25;
+  --sl-color-black: #15171c;
+
+  --sl-color-accent-low: #3a2616;
+  --sl-color-accent: #f7882f;
+  --sl-color-accent-high: #ff9a45;
+  --sl-color-text-invert: #1c1006;
+  --sl-color-text-accent: #ff9a45;
+  --sl-color-bg-accent: #f7882f;
+
+  --sl-color-bg-nav: #101216;
+  --sl-color-bg-sidebar: #101216;
+  --sl-color-bg-inline-code: #242933;
+  --sl-color-hairline-light: #343a46;
+  --sl-color-hairline: #23272f;
+
+  --sl-color-green: #3fbf7f;
+  --sl-color-orange: #e5b53b;
+  --sl-color-red: #ef6461;
+}
+
+/* Radii from the app: 8px controls, 12px cards. */
+.sl-link-button {
+  border-radius: 8px;
+}
+.card,
+.sl-link-card,
+.starlight-aside,
+.expressive-code pre {
+  border-radius: 12px;
+}
+.card,
+.sl-link-card {
+  background: #1b1e25;
+  border-color: #2a2f39;
+}
