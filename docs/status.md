@@ -12,10 +12,10 @@
 - README, icon, licence and repo metadata: PR in review.
 - UI redesign: PR in review. Checked by script and screenshots in headless sway,
   not by hand on Hyprland.
-- Milestone 4 (Arch) started: live ISO build in core, not yet installable or
-  in the app. Built as root and booted in a VM (2026-12-31); cancel of a real
-  root build not tried. Next: installer, install
-  test, app support.
+- Milestone 4 (Arch): installer and VM install test, PR in review. Test passed
+  2027-01-01. Not yet in the desktop app, which is the rest of the milestone.
+  Cancel of a real root build not tried. The NixOS install test shares code now
+  and has not been rerun since (needs ~40 GB free; 21 GB free).
 - Arch AUR packages (brave-bin, VS Code): PR in review. ISO built and booted in
   a VM (2026-12-31); both report their versions. Not started graphically.
   This Hyprland session runs no polkit agent, so `pkexec` cannot prompt; the

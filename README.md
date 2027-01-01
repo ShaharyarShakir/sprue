@@ -42,7 +42,7 @@ Work in progress.
 | --- | --- |
 | NixOS backend: installer ISO and VM install test | works |
 | Desktop app (GPUI): images, build, result, history, setup check | works |
-| Arch backend: live ISO with AUR packages | builds and boots; no installer yet, not in the app |
+| Arch backend: live ISO with AUR packages | installer ISO and VM install test work; not in the app |
 | CLI, TUI | not yet |
 | Ubuntu, Fedora Atomic, Windows | planned |
 

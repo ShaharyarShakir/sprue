@@ -4,6 +4,7 @@ mod test;
 use crate::backend::{Backend, BuildDirs, ToolCheck};
 use crate::config::{Config, Distro};
 use crate::events::JobContext;
+use crate::install_test::run_install_test;
 use crate::record::BuildRecord;
 use crate::runner::{run, step_error};
 use crate::vm::Firmware;
@@ -186,7 +187,7 @@ impl Backend for NixosBackend {
     }
 
     fn test(&self, cfg: &Config, iso: &Path, dirs: &BuildDirs, ctx: &JobContext) -> Result<()> {
-        test::install_test(cfg, iso, dirs, ctx)
+        run_install_test(&cfg.name, iso, dirs, ctx, test::install, test::CHECKS)
     }
 }
 

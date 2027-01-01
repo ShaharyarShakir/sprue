@@ -1,9 +1,10 @@
 //! Arch backend: run the official `mkarchiso` on a copy of the `releng`
-//! profile inside a rootful Podman container. So far it builds a live ISO
-//! with the config's packages; there is no installer yet.
+//! profile inside a rootful Podman container. The live ISO carries
+//! `sprue-install`, which installs the same packages to a disk.
 use crate::backend::{Backend, BuildDirs, ToolCheck};
 use crate::config::{Config, Distro, InstallMode};
 use crate::events::JobContext;
+use crate::install_test::run_install_test;
 use crate::record::BuildRecord;
 use crate::runner::{run_cancel_by_file, step_error};
 use crate::vm::Firmware;
@@ -12,10 +13,28 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod test;
+
+const INSTALL_SH: &str = include_str!("files/install.sh");
 const BUILD_SH: &str = include_str!("files/build.sh");
 const IMAGE: &str = "docker.io/library/archlinux:latest";
 /// Always added, on top of the config's packages.
 const DESKTOP: &[&str] = &["hyprland", "kitty"];
+/// What an installed system needs besides the live system's `DESKTOP`.
+const SYSTEM: &[&str] = &[
+    "base",
+    "linux",
+    "linux-firmware",
+    "amd-ucode",
+    "intel-ucode",
+    "networkmanager",
+    "sudo",
+    "greetd",
+    "greetd-tuigreet",
+    "hyprlauncher",
+    "noto-fonts",
+    "zram-generator",
+];
 /// The only AUR packages that can be built, each at the commit whose PKGBUILD
 /// was reviewed. Read the new PKGBUILD before moving a pin.
 const AUR: &[(&str, &str)] = &[
@@ -61,10 +80,21 @@ fn check_supported(cfg: &Config) -> Result<()> {
             known.join(", ")
         ));
     }
+    // These end up in files and paths the installer uses.
+    for (field, v, extra) in [
+        ("locale", &cfg.locale, "_.@-"),
+        ("timezone", &cfg.timezone, "_+-/"),
+        ("keyboard", &cfg.keyboard, "_-"),
+    ] {
+        let ok = |c: char| c.is_ascii_alphanumeric() || extra.contains(c);
+        if !v.chars().all(ok) {
+            return bad(format!("{field} '{v}' has unsupported characters"));
+        }
+    }
     Ok(())
 }
 
-/// Write the container script and the package list into `work`.
+/// Write the container script, the package lists and the installer into `work`.
 fn generate(cfg: &Config, work: &Path) -> Result<()> {
     check_supported(cfg)?;
     let profile = work.join("profile");
@@ -75,12 +105,14 @@ fn generate(cfg: &Config, work: &Path) -> Result<()> {
     let write = |path: PathBuf, text: &str| {
         std::fs::write(&path, text).map_err(|source| Error::Io { path, source })
     };
-    let mut packages = String::new();
-    let own = cfg.arch.iter().flat_map(|a| &a.packages);
-    for p in DESKTOP.iter().copied().chain(own.map(String::as_str)) {
-        packages.push_str(p);
-        packages.push('\n');
-    }
+    let lines = |names: &[&str]| names.iter().map(|n| format!("{n}\n")).collect::<String>();
+    let own: Vec<&str> = cfg
+        .arch
+        .iter()
+        .flat_map(|a| &a.packages)
+        .map(String::as_str)
+        .collect();
+    let mut packages = lines(DESKTOP) + &lines(&own);
     // One "name commit" line each, taken from `AUR`, never from the config.
     let mut aur = String::new();
     for (name, commit) in AUR {
@@ -91,6 +123,34 @@ fn generate(cfg: &Config, work: &Path) -> Result<()> {
         }
     }
     write(profile.join("packages"), &packages)?;
+
+    // Files added to the live system, for the installer.
+    let bin = profile.join("airootfs/usr/local/bin");
+    let share = profile.join("airootfs/usr/local/share/sprue");
+    let etc = profile.join("airootfs/etc");
+    for path in [&bin, &share, &etc] {
+        std::fs::create_dir_all(path).map_err(|source| Error::Io {
+            path: path.clone(),
+            source,
+        })?;
+    }
+    write(bin.join("sprue-install"), INSTALL_SH)?;
+    write(share.join("packages"), &(lines(SYSTEM) + &packages))?;
+    let aur_wanted: Vec<&str> = aur_names(cfg).collect();
+    write(share.join("wanted"), &(lines(&own) + &lines(&aur_wanted)))?;
+    for (name, value) in [
+        ("hostname", &cfg.hostname),
+        ("locale", &cfg.locale),
+        ("timezone", &cfg.timezone),
+        ("keyboard", &cfg.keyboard),
+    ] {
+        write(share.join(name), &format!("{value}\n"))?;
+    }
+    let motd = format!(
+        "Sprue live system. To install {}: connect to the network (Wi-Fi: iwctl), then run sprue-install\n",
+        cfg.name
+    );
+    write(etc.join("motd"), &motd)?;
     write(profile.join("aur"), &aur)?;
     write(work.join("build.sh"), BUILD_SH)
 }
@@ -196,12 +256,8 @@ impl Backend for ArchBackend {
         Ok(record)
     }
 
-    fn test(&self, _: &Config, _: &Path, dirs: &BuildDirs, _: &JobContext) -> Result<()> {
-        Err(step_error(
-            "install test",
-            "the Arch backend has no installer to test yet",
-            dirs,
-        ))
+    fn test(&self, cfg: &Config, iso: &Path, dirs: &BuildDirs, ctx: &JobContext) -> Result<()> {
+        run_install_test(&cfg.name, iso, dirs, ctx, test::install, test::CHECKS)
     }
 }
 
@@ -224,6 +280,26 @@ mod tests {
             BUILD_SH
         );
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn installer_gets_system_and_config_packages() {
+        let dir = std::env::temp_dir().join(format!("sprue_inst_{}", std::process::id()));
+        generate(&example(), &dir).unwrap();
+        let share = dir.join("profile/airootfs/usr/local/share/sprue");
+        let read = |n: &str| std::fs::read_to_string(share.join(n)).unwrap();
+        assert!(read("packages").starts_with("base\nlinux\n"));
+        assert!(read("packages").ends_with("visual-studio-code-bin\n"));
+        assert!(read("wanted").starts_with("git\n"));
+        assert_eq!(read("timezone"), "Asia/Karachi\n");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn rejects_shell_characters_in_settings() {
+        let mut c = example();
+        c.keyboard = "us\"; x".into();
+        assert!(check_supported(&c).is_err());
     }
 
     #[test]
