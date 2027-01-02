@@ -14,14 +14,16 @@
 - README, icon, licence and repo metadata: PR in review.
 - UI redesign: PR in review. Checked by script and screenshots in headless sway,
   not by hand on Hyprland.
-- Milestone 4 (Arch): installer and VM install test, PR in review. Test passed
-  2027-01-01. Not yet in the desktop app, which is the rest of the milestone.
-  Cancel of a real root build not tried. The NixOS install test shares code now
-  and has not been rerun since (needs ~40 GB free; 21 GB free).
-- Arch AUR packages (brave-bin, VS Code): PR in review. ISO built and booted in
+- Milestone 4 (Arch): installer and VM install test, merged. Arch in the desktop
+  app: PR in review. Checked by script in headless sway (2027-01-02): a real root
+  build through `pkexec`, cancel of a real root build (stopped in 2 s), and the
+  install test, which passed on the 2027-01-01 ISO. The ISO built from the app
+  that day was not install-tested. Not clicked by hand.
+  The NixOS install test shares code with Arch and has not been rerun since
+  (needs ~40 GB free; 25 GB free).
+- Arch AUR packages (brave-bin, VS Code): merged. ISO built and booted in
   a VM (2026-12-31); both report their versions. Not started graphically.
-  This Hyprland session runs no polkit agent, so `pkexec` cannot prompt; the
-  build was run with a `sudo` helper in `SPRUE_ROOT_HELPER`.
+  `hyprpolkitagent` now runs in this session, so `pkexec` can prompt.
 
 ## Facts checked (2026-12-28)
 - crates.io: gpui 0.3.0; gpui-component 1.2.0 depends on `gpui =0.3.0` (aligned). Added via `gpui-kit` 1.2.0.
