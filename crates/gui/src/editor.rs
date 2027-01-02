@@ -7,6 +7,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Selectable as _};
 use gpui_kit::*;
+use sprue_core::arch::aur_packages;
 use sprue_core::config::{Config, Distro, PackageSet};
 use sprue_core::images::{Entry, ImageStore};
 use sprue_core::job::BuildJob;
@@ -54,7 +55,7 @@ fn packages_of(cfg: &Config) -> String {
 }
 
 fn set_packages(cfg: &mut Config, text: &str) {
-    // The editor has no AUR field yet: keep what the file had.
+    // AUR packages have their own buttons, which change the draft directly.
     let aur = cfg.arch.as_ref().map(|a| a.aur.clone()).unwrap_or_default();
     let mut set = PackageSet {
         packages: text.split_whitespace().map(String::from).collect(),
@@ -67,6 +68,29 @@ fn set_packages(cfg: &mut Config, text: &str) {
         }
         _ => cfg.nixos = Some(set),
     }
+}
+
+/// The AUR packages to offer: the ones Sprue can build, then any others the
+/// file has, so that they can be removed.
+fn aur_choices(cfg: &Config) -> Vec<String> {
+    let mut names: Vec<String> = aur_packages().map(String::from).collect();
+    for name in cfg.arch.iter().flat_map(|a| &a.aur) {
+        if !names.contains(name) {
+            names.push(name.clone());
+        }
+    }
+    names
+}
+
+/// Add or remove an AUR package. The list stays in the order of the choices.
+fn toggle_aur(cfg: &mut Config, name: &str) {
+    let choices = aur_choices(cfg);
+    let aur = &mut cfg.arch.get_or_insert_default().aur;
+    let add = !aur.iter().any(|a| a == name);
+    *aur = choices
+        .into_iter()
+        .filter(|c| if c == name { add } else { aur.contains(c) })
+        .collect();
 }
 
 impl ImageEditor {
@@ -151,7 +175,7 @@ impl ImageEditor {
         cx.notify();
     }
 
-    /// Closing while building: stop the build first, so nix is not left running.
+    /// Closing while building: stop the build first, so its tools are not left running.
     fn confirm_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let answer = window.prompt(
             PromptLevel::Warning,
@@ -528,7 +552,8 @@ impl ImageEditor {
             ),
         };
 
-        let distro = |label: &'static str, value: Distro| {
+        let distro = |value: Distro| {
+            let label = ui::distro_name(value);
             let button = Button::new(label);
             let button = if cfg.distro == value {
                 button.primary()
@@ -626,7 +651,7 @@ impl ImageEditor {
                     .gap_6()
                     .child(choices(
                         "Distro",
-                        vec![distro("NixOS", Distro::Nixos), distro("Arch", Distro::Arch)],
+                        vec![distro(Distro::Nixos), distro(Distro::Arch)],
                         cx,
                     ))
                     .child(choices("Desktop", vec![hyprland], cx)),
@@ -661,6 +686,31 @@ impl ImageEditor {
                     .child(Textarea::new(&self.packages)),
             );
 
+        let aur = (cfg.distro == Distro::Arch).then(|| {
+            let buttons = aur_choices(&cfg).into_iter().map(|name| {
+                let on = cfg.arch.as_ref().is_some_and(|a| a.aur.contains(&name));
+                let button = Button::new(SharedString::from(format!("aur-{name}")));
+                let button = if on {
+                    button.primary()
+                } else {
+                    button.outline()
+                };
+                button
+                    .selected(on)
+                    .label(name.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(open) = &mut this.open {
+                            toggle_aur(&mut open.draft, &name);
+                            cx.notify();
+                        }
+                    }))
+            });
+            let buttons: Vec<Button> = buttons.collect();
+            ui::card(cx)
+                .child(ui::card_title("AUR packages"))
+                .child(div().flex().flex_wrap().gap_2().children(buttons))
+        });
+
         div()
             .flex_1()
             .min_w_0()
@@ -670,7 +720,9 @@ impl ImageEditor {
             .child(ui::header(title, subtitle, actions, cx))
             .child(ui::body(
                 "form",
-                [ui::banner(icon, color, status, cx), image, system, packages],
+                [ui::banner(icon, color, status, cx), image, system, packages]
+                    .into_iter()
+                    .chain(aur),
             ))
     }
 }
@@ -722,5 +774,38 @@ impl Render for ImageEditor {
                     .child(main),
             )
             .children(message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // `gpui_kit::*` has a `test` macro of its own.
+    use core::prelude::v1::test;
+
+    #[test]
+    fn aur_toggles_keep_order_and_survive_package_edits() {
+        let text = include_str!("../../../images/embedded-arch.toml");
+        let saved = Config::parse(text).unwrap();
+        let mut cfg = saved.clone();
+        toggle_aur(&mut cfg, "brave-bin");
+        assert_eq!(cfg.arch.as_ref().unwrap().aur, ["visual-studio-code-bin"]);
+        toggle_aur(&mut cfg, "brave-bin");
+        let packages = packages_of(&cfg);
+        set_packages(&mut cfg, &packages);
+        assert_eq!(cfg, saved);
+    }
+
+    #[test]
+    fn unknown_aur_package_can_be_removed() {
+        let text = include_str!("../../../images/embedded.toml");
+        let mut cfg = Config::parse(text).unwrap();
+        cfg.arch = Some(PackageSet {
+            packages: Vec::new(),
+            aur: vec!["yay-bin".into()],
+        });
+        assert!(aur_choices(&cfg).contains(&"yay-bin".to_string()));
+        toggle_aur(&mut cfg, "yay-bin");
+        assert!(cfg.arch.unwrap().aur.is_empty());
     }
 }

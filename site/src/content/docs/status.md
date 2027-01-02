@@ -9,9 +9,9 @@ Sprue is a work in progress.
 | --- | --- |
 | NixOS backend: installer ISO and VM install test | works |
 | Desktop app: images, build, result, history, setup check | works |
-| Arch backend: live ISO with AUR packages | builds and boots; no installer yet, not in the app |
+| Arch backend: installer ISO with AUR packages, VM install test, in the app | works |
 | CLI, TUI | not yet |
 | Ubuntu, Fedora Atomic, Windows | planned |
 
-Limitations: NixOS with Hyprland only, and installing needs a network
+Limitations: Hyprland is the only desktop, and installing needs a network
 connection.

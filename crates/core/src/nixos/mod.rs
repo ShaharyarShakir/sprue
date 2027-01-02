@@ -1,13 +1,12 @@
 //! NixOS backend: generate a flake, build the installer ISO, install-test it.
 mod test;
 
-use crate::backend::{Backend, BuildDirs, ToolCheck};
+use crate::backend::{build_tool, version_of, vm_tools, Backend, BuildDirs, ToolCheck};
 use crate::config::{Config, Distro};
 use crate::events::JobContext;
 use crate::install_test::run_install_test;
 use crate::record::BuildRecord;
 use crate::runner::{run, step_error};
-use crate::vm::Firmware;
 use crate::{Error, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,15 +31,7 @@ fn flake_ref(dir: &Path, attr: &str) -> String {
     format!("path:{}#{attr}", dir.display())
 }
 
-fn version_of(tool: &str) -> Option<String> {
-    let out = Command::new(tool).arg("--version").output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    out.status
-        .success()
-        .then(|| text.lines().next().unwrap_or_default().to_string())
-}
-
-pub(crate) fn check_supported(cfg: &Config) -> Result<()> {
+fn check_supported(cfg: &Config) -> Result<()> {
     if cfg.distro != Distro::Nixos {
         return Err(Error::Invalid("this backend builds nixos only".into()));
     }
@@ -89,37 +80,14 @@ impl Backend for NixosBackend {
         "nixos"
     }
 
+    fn check_supported(&self, cfg: &Config) -> Result<()> {
+        check_supported(cfg)
+    }
+
     fn check_requirements(&self) -> Vec<ToolCheck> {
-        let tool = |name: &str, hint: &str| {
-            let version = version_of(name);
-            ToolCheck {
-                name: name.into(),
-                found: version.is_some(),
-                version,
-                hint: hint.into(),
-            }
-        };
-        let plain = |name: &str, found: bool, hint: &str| ToolCheck {
-            name: name.into(),
-            found,
-            version: None,
-            hint: hint.into(),
-        };
-        vec![
-            tool("nix", "install Nix with flakes"),
-            tool("qemu-system-x86_64", "run inside `nix develop`"),
-            tool("qemu-img", "run inside `nix develop`"),
-            plain(
-                "ovmf",
-                Firmware::from_env().is_some(),
-                "run inside `nix develop` (sets SPRUE_OVMF_CODE/VARS)",
-            ),
-            plain(
-                "/dev/kvm",
-                Path::new("/dev/kvm").exists(),
-                "enable virtualisation and KVM",
-            ),
-        ]
+        let mut tools = vec![build_tool("nix", "install Nix with flakes")];
+        tools.extend(vm_tools());
+        tools
     }
 
     fn prepare(&self, cfg: &Config, dirs: &BuildDirs, ctx: &JobContext) -> Result<()> {

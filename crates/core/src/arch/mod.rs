@@ -1,13 +1,12 @@
 //! Arch backend: run the official `mkarchiso` on a copy of the `releng`
 //! profile inside a rootful Podman container. The live ISO carries
 //! `sprue-install`, which installs the same packages to a disk.
-use crate::backend::{Backend, BuildDirs, ToolCheck};
+use crate::backend::{build_tool, version_of, vm_tools, Backend, BuildDirs, ToolCheck};
 use crate::config::{Config, Distro, InstallMode};
 use crate::events::JobContext;
 use crate::install_test::run_install_test;
 use crate::record::BuildRecord;
 use crate::runner::{run_cancel_by_file, step_error};
-use crate::vm::Firmware;
 use crate::{Error, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -45,19 +44,16 @@ const AUR: &[(&str, &str)] = &[
     ),
 ];
 
+/// Names of the AUR packages an image can have.
+pub fn aur_packages() -> impl Iterator<Item = &'static str> {
+    AUR.iter().map(|(name, _)| *name)
+}
+
 fn aur_names(cfg: &Config) -> impl Iterator<Item = &str> {
     cfg.arch.iter().flat_map(|a| &a.aur).map(String::as_str)
 }
 
 pub struct ArchBackend;
-
-fn version_of(tool: &str) -> Option<String> {
-    let out = Command::new(tool).arg("--version").output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    out.status
-        .success()
-        .then(|| text.lines().next().unwrap_or_default().to_string())
-}
 
 fn check_supported(cfg: &Config) -> Result<()> {
     let bad = |m: String| Err(Error::Invalid(m));
@@ -73,8 +69,8 @@ fn check_supported(cfg: &Config) -> Result<()> {
     if cfg.install.mode != InstallMode::Online {
         return bad("offline install is not supported yet".into());
     }
-    if let Some(p) = aur_names(cfg).find(|p| !AUR.iter().any(|(name, _)| name == p)) {
-        let known: Vec<_> = AUR.iter().map(|(name, _)| *name).collect();
+    if let Some(p) = aur_names(cfg).find(|p| !aur_packages().any(|name| name == *p)) {
+        let known: Vec<_> = aur_packages().collect();
         return bad(format!(
             "AUR package '{p}' is not supported (only {})",
             known.join(", ")
@@ -155,9 +151,31 @@ fn generate(cfg: &Config, work: &Path) -> Result<()> {
     write(work.join("build.sh"), BUILD_SH)
 }
 
+/// Names a program to use instead of `pkexec`.
+const ROOT_HELPER: &str = "SPRUE_ROOT_HELPER";
+
+/// pkexec ends with 126 if the prompt was dismissed and 127 if it could not ask.
+fn explain_refusal(e: Error) -> Error {
+    match e {
+        Error::Step { step, message, log }
+            if message.ends_with(": 126") || message.ends_with(": 127") =>
+        {
+            Error::Step {
+                step,
+                message: format!(
+                    "{message}; the build needs root, and pkexec got no permission. \
+                     Is a polkit agent running in this session?"
+                ),
+                log,
+            }
+        }
+        e => e,
+    }
+}
+
 /// `pkexec` asks for the password; `SPRUE_ROOT_HELPER` overrides it.
 fn podman_command(work: &Path) -> Command {
-    let helper = std::env::var_os("SPRUE_ROOT_HELPER").unwrap_or_else(|| "pkexec".into());
+    let helper = std::env::var_os(ROOT_HELPER).unwrap_or_else(|| "pkexec".into());
     let mut volume = work.as_os_str().to_owned();
     volume.push(":/work");
     let mut c = Command::new(helper);
@@ -175,37 +193,21 @@ impl Backend for ArchBackend {
         "arch"
     }
 
+    fn check_supported(&self, cfg: &Config) -> Result<()> {
+        check_supported(cfg)
+    }
+
     fn check_requirements(&self) -> Vec<ToolCheck> {
-        let tool = |name: &str, hint: &str| {
-            let version = version_of(name);
-            ToolCheck {
-                name: name.into(),
-                found: version.is_some(),
-                version,
-                hint: hint.into(),
-            }
-        };
-        let plain = |name: &str, found: bool, hint: &str| ToolCheck {
-            name: name.into(),
-            found,
-            version: None,
-            hint: hint.into(),
-        };
-        vec![
-            tool("podman", "install Podman"),
-            tool("pkexec", "install polkit and run a polkit agent"),
-            tool("qemu-system-x86_64", "run inside `nix develop`"),
-            plain(
-                "ovmf",
-                Firmware::from_env().is_some(),
-                "run inside `nix develop` (sets SPRUE_OVMF_CODE/VARS)",
-            ),
-            plain(
-                "/dev/kvm",
-                Path::new("/dev/kvm").exists(),
-                "enable virtualisation and KVM",
-            ),
-        ]
+        let mut tools = vec![build_tool("podman", "install Podman")];
+        // A custom helper is the user's own choice and may not know `--version`.
+        if std::env::var_os(ROOT_HELPER).is_none() {
+            tools.push(build_tool(
+                "pkexec",
+                "install polkit and run a polkit agent",
+            ));
+        }
+        tools.extend(vm_tools());
+        tools
     }
 
     fn prepare(&self, cfg: &Config, dirs: &BuildDirs, ctx: &JobContext) -> Result<()> {
@@ -230,7 +232,8 @@ impl Backend for ArchBackend {
             path: out.clone(),
             source,
         })?;
-        run_cancel_by_file("build iso", podman_command(&dirs.work), &cancel, dirs, ctx)?;
+        run_cancel_by_file("build iso", podman_command(&dirs.work), &cancel, dirs, ctx)
+            .map_err(explain_refusal)?;
 
         ctx.stage("record");
         let iso = std::fs::read_dir(&out)
@@ -319,6 +322,20 @@ mod tests {
         let mut c = example();
         c.arch.as_mut().unwrap().aur.push("yay-bin".into());
         assert!(check_supported(&c).is_err());
+    }
+
+    #[test]
+    fn refused_root_is_explained() {
+        let step = |message: &str| {
+            explain_refusal(Error::Step {
+                step: "build iso".into(),
+                message: message.into(),
+                log: "log".into(),
+            })
+            .to_string()
+        };
+        assert!(step("exit status: 127").contains("polkit agent"));
+        assert!(!step("exit status: 1").contains("polkit agent"));
     }
 
     #[test]

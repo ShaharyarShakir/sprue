@@ -12,6 +12,8 @@ them.
 
 - x86_64 Linux with Nix (flakes) and KVM.
 - About 40 GB of free disk for a build and its install test.
+- For Arch images: Podman, and a running polkit agent, because the build asks for
+  root.
 - Everything else comes from the dev shell.
 
 ## Open the app

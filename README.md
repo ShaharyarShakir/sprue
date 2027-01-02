@@ -42,7 +42,7 @@ Work in progress.
 | --- | --- |
 | NixOS backend: installer ISO and VM install test | works |
 | Desktop app (GPUI): images, build, result, history, setup check | works |
-| Arch backend: live ISO with AUR packages | installer ISO and VM install test work; not in the app |
+| Arch backend: installer ISO with AUR packages, VM install test, in the app | works |
 | CLI, TUI | not yet |
 | Ubuntu, Fedora Atomic, Windows | planned |
 
@@ -50,6 +50,8 @@ Work in progress.
 
 - x86_64 Linux with Nix (flakes) and KVM.
 - About 40 GB of free disk for a build and its install test.
+- For Arch images: Podman, and a running polkit agent, because the build asks for
+  root.
 - Everything else comes from the dev shell.
 
 ## Desktop app

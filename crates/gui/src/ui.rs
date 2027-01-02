@@ -2,6 +2,7 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::*;
+use sprue_core::config::Distro;
 use std::sync::{Arc, LazyLock};
 
 const THEME: &str = include_str!("theme.json");
@@ -24,6 +25,16 @@ pub fn apply_theme(cx: &mut App) {
     };
     Theme::global_mut(cx).dark_theme = theme;
     Theme::change(ThemeMode::Dark, None, cx);
+}
+
+pub fn distro_name(distro: Distro) -> &'static str {
+    match distro {
+        Distro::Nixos => "NixOS",
+        Distro::Arch => "Arch",
+        Distro::Ubuntu => "Ubuntu",
+        Distro::Fedora => "Fedora",
+        Distro::Windows => "Windows",
+    }
 }
 
 pub fn logo(size: f32) -> impl IntoElement {

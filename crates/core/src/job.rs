@@ -1,10 +1,9 @@
 //! A build or install test on a worker thread, plus the state a frontend shows for it.
 //! Frontends call `poll` regularly and draw what is here.
 use crate::backend::{Backend, BuildDirs, ToolCheck};
-use crate::config::Config;
+use crate::config::{Config, Distro};
 use crate::events::{CancelToken, JobContext, JobEvent};
 use crate::history;
-use crate::nixos::NixosBackend;
 use crate::record::BuildRecord;
 use crate::runner::step_error;
 use crate::{Error, Result};
@@ -60,19 +59,24 @@ impl BuildJob {
     pub fn start(cfg: Config) -> Result<BuildJob> {
         crate::check_buildable(&cfg)?;
         let dirs = BuildDirs::for_config(&cfg)?;
-        // Only the NixOS backend exists; `check_buildable` rejects the rest.
-        Ok(Self::spawn(NixosBackend, cfg, dirs, None))
+        Ok(Self::spawn(
+            crate::backend_for(cfg.distro)?,
+            cfg,
+            dirs,
+            None,
+        ))
     }
 
     /// Install-test the ISO of `record` in a VM. Success yields `record` again.
     pub fn start_install_test(cfg: Config, record: BuildRecord) -> Result<BuildJob> {
         crate::check_buildable(&cfg)?;
         let dirs = BuildDirs::for_config(&cfg)?;
-        Ok(Self::spawn(NixosBackend, cfg, dirs, Some(record)))
+        let backend = crate::backend_for(cfg.distro)?;
+        Ok(Self::spawn(backend, cfg, dirs, Some(record)))
     }
 
     fn spawn(
-        backend: impl Backend + Send + 'static,
+        backend: Box<dyn Backend>,
         cfg: Config,
         dirs: BuildDirs,
         tested: Option<BuildRecord>,
@@ -86,8 +90,8 @@ impl BuildJob {
         let log_file = dirs.log_file.clone();
         let thread = std::thread::spawn(move || {
             let result = match tested {
-                Some(record) => install_test(&backend, &cfg, record, &dirs, &ctx),
-                None => build(&backend, &cfg, &dirs, &ctx),
+                Some(record) => install_test(&*backend, &cfg, record, &dirs, &ctx),
+                None => build(&*backend, &cfg, &dirs, &ctx),
             };
             // Saved by the job itself, so a result survives a closed view.
             if let Err(e) = history::save(&dirs, kind, &BuildState::from(&result)) {
@@ -182,28 +186,19 @@ impl BuildJob {
     }
 }
 
-/// The host tools jobs need, and whether a plain build needs each one.
+/// The host tools each distro's jobs need. A tool may be listed for both.
 /// Runs the tools to ask their versions, so keep it off the UI thread.
-pub fn check_setup() -> Vec<(ToolCheck, bool)> {
-    NixosBackend
-        .check_requirements()
+pub fn check_setup() -> Vec<(Distro, Vec<ToolCheck>)> {
+    [Distro::Nixos, Distro::Arch]
         .into_iter()
-        .map(|t| {
-            let build = needed_to_build(&t.name);
-            (t, build)
-        })
+        .filter_map(|d| Some((d, crate::backend_for(d).ok()?.check_requirements())))
         .collect()
-}
-
-/// Only the install test needs the VM tools.
-fn needed_to_build(tool: &str) -> bool {
-    tool == "nix"
 }
 
 /// Fails on the first missing tool that `needed` asks for.
 fn require(
-    backend: &impl Backend,
-    needed: impl Fn(&str) -> bool,
+    backend: &dyn Backend,
+    needed: impl Fn(&ToolCheck) -> bool,
     dirs: &BuildDirs,
     ctx: &JobContext,
 ) -> Result<()> {
@@ -211,7 +206,7 @@ fn require(
     match backend
         .check_requirements()
         .into_iter()
-        .find(|t| needed(&t.name) && !t.found)
+        .find(|t| needed(t) && !t.found)
     {
         Some(t) => {
             let message = format!("{} not found: {}", t.name, t.hint);
@@ -222,7 +217,7 @@ fn require(
 }
 
 fn install_test(
-    backend: &impl Backend,
+    backend: &dyn Backend,
     cfg: &Config,
     record: BuildRecord,
     dirs: &BuildDirs,
@@ -234,12 +229,12 @@ fn install_test(
 }
 
 fn build(
-    backend: &impl Backend,
+    backend: &dyn Backend,
     cfg: &Config,
     dirs: &BuildDirs,
     ctx: &JobContext,
 ) -> Result<BuildRecord> {
-    require(backend, needed_to_build, dirs, ctx)?;
+    require(backend, |t| t.to_build, dirs, ctx)?;
     backend.prepare(cfg, dirs, ctx)?;
     backend.build(cfg, dirs, ctx)
 }
@@ -258,6 +253,9 @@ mod tests {
     impl Backend for Fake {
         fn name(&self) -> &'static str {
             "fake"
+        }
+        fn check_supported(&self, _: &Config) -> Result<()> {
+            Ok(())
         }
         fn check_requirements(&self) -> Vec<ToolCheck> {
             Vec::new()
@@ -289,7 +287,7 @@ mod tests {
             log_file: work.join("log"),
             work,
         };
-        BuildJob::spawn(Fake { seconds }, cfg, dirs, None)
+        BuildJob::spawn(Box::new(Fake { seconds }), cfg, dirs, None)
     }
 
     fn wait(job: &mut BuildJob) {
@@ -333,7 +331,12 @@ mod tests {
             log_file: work.join("log"),
             work,
         };
-        let mut job = BuildJob::spawn(Fake { seconds: "0" }, cfg, dirs, Some(record.clone()));
+        let mut job = BuildJob::spawn(
+            Box::new(Fake { seconds: "0" }),
+            cfg,
+            dirs,
+            Some(record.clone()),
+        );
         wait(&mut job);
         assert_eq!(job.kind(), JobKind::InstallTest);
         assert!(matches!(job.state(), BuildState::Succeeded(r) if *r == record));
