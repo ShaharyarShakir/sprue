@@ -3,8 +3,10 @@
 use crate::config::Config;
 use crate::events::JobContext;
 use crate::record::BuildRecord;
+use crate::vm::Firmware;
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// One required host tool and whether it was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +16,58 @@ pub struct ToolCheck {
     pub version: Option<String>,
     /// How to get it if missing.
     pub hint: String,
+    /// Needed by every build, not only by the VM and the install test.
+    pub to_build: bool,
+}
+
+/// The first line of `tool --version`, or `None` if it cannot run.
+pub(crate) fn version_of(tool: &str) -> Option<String> {
+    let out = Command::new(tool).arg("--version").output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    out.status
+        .success()
+        .then(|| text.lines().next().unwrap_or_default().to_string())
+}
+
+/// A tool every build needs.
+pub(crate) fn build_tool(name: &str, hint: &str) -> ToolCheck {
+    let version = version_of(name);
+    ToolCheck {
+        name: name.into(),
+        found: version.is_some(),
+        version,
+        hint: hint.into(),
+        to_build: true,
+    }
+}
+
+/// What the VM and the install test need, the same for every backend.
+pub(crate) fn vm_tools() -> Vec<ToolCheck> {
+    let tool = |name| ToolCheck {
+        to_build: false,
+        ..build_tool(name, "run inside `nix develop`")
+    };
+    let plain = |name: &str, found, hint: &str| ToolCheck {
+        name: name.into(),
+        found,
+        version: None,
+        hint: hint.into(),
+        to_build: false,
+    };
+    vec![
+        tool("qemu-system-x86_64"),
+        tool("qemu-img"),
+        plain(
+            "ovmf",
+            Firmware::from_env().is_some(),
+            "run inside `nix develop` (sets SPRUE_OVMF_CODE/VARS)",
+        ),
+        plain(
+            "/dev/kvm",
+            Path::new("/dev/kvm").exists(),
+            "enable virtualisation and KVM",
+        ),
+    ]
 }
 
 /// Where a build lives. Always outside the source tree.
@@ -52,8 +106,10 @@ impl BuildDirs {
     }
 }
 
-pub trait Backend {
+pub trait Backend: Send {
     fn name(&self) -> &'static str;
+    /// Why this backend cannot build `cfg`, if it cannot.
+    fn check_supported(&self, cfg: &Config) -> Result<()>;
     /// Which required tools are present on this host.
     fn check_requirements(&self) -> Vec<ToolCheck>;
     /// Generate files (flake, profile, ...) into `dirs.work`.
