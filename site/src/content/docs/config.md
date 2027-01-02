@@ -28,11 +28,12 @@ packages = ["git", "gcc", "gcc-arm-embedded", "cmake", "gdb", "openocd", "minico
 | --- | --- |
 | `schema_version` | Must be `1`. |
 | `name` | Letters, digits, `-` and `_`; at most 64. |
-| `distro` | `nixos` (`arch` is in progress). |
+| `distro` | `nixos` or `arch`. |
 | `desktop` | `hyprland` only. |
 | `hostname` | A valid hostname. |
 | `locale`, `timezone`, `keyboard` | For example `en_US.UTF-8`, `Asia/Karachi`, `us`. |
 | `install.mode` | `online` only for now. |
+| `[arch] aur` | AUR packages: `brave-bin` and `visual-studio-code-bin` only. |
 
 Unknown fields are errors. Package names are the distro's own, in that distro's
 table; Sprue does not translate names between distros. The only unfree NixOS
