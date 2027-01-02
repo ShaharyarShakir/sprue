@@ -4,11 +4,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName};
 use gpui_kit::*;
 use sprue_core::backend::ToolCheck;
+use sprue_core::config::Distro;
 use sprue_core::job::check_setup;
 
 pub struct SetupView {
     /// `None` while checking.
-    tools: Option<Vec<(ToolCheck, bool)>>,
+    tools: Option<Vec<(Distro, Vec<ToolCheck>)>>,
     _check: Task<()>,
 }
 
@@ -38,13 +39,13 @@ impl SetupView {
 
 impl Render for SetupView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.tools.iter().flatten().map(|(tool, to_build)| {
-            let (icon, color) = match (tool.found, to_build) {
+        let row = |tool: &ToolCheck| {
+            let (icon, color) = match (tool.found, tool.to_build) {
                 (true, _) => (IconName::CircleCheck, cx.theme().success),
                 (false, true) => (IconName::CircleX, cx.theme().danger),
                 (false, false) => (IconName::TriangleAlert, cx.theme().warning),
             };
-            let need = if *to_build {
+            let need = if tool.to_build {
                 "needed to build"
             } else {
                 "needed for VM and install test"
@@ -79,8 +80,15 @@ impl Render for SetupView {
                         )
                         .child(div().text_sm().child(detail)),
                 )
-        });
-        let rows: Vec<Div> = rows.collect();
+        };
+        let mut rows = Vec::new();
+        for (distro, tools) in self.tools.iter().flatten() {
+            rows.push(ui::card_title(format!(
+                "{} images",
+                ui::distro_name(*distro)
+            )));
+            rows.extend(tools.iter().map(row));
+        }
         let recheck = Button::new("recheck")
             .outline()
             .icon(IconName::RefreshCw)
